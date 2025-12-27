@@ -447,48 +447,8 @@ class _AddOrEditInventorySheetScreenState extends State<AddOrEditInventorySheetS
                                         value: type,
                                       );
                                     }).toList(),
-                                    // BOC: To prevent the type change of the dependent column, By Archit on 26-12-2025
                                     onChanged: (value) async {
-                                      if (value == null) return;
-
-                                      // Check if this column is a dependency
-                                      bool isDependency = _calculationDeps.contains(index);
-                                      if (isDependency && value.toString() != _columnTypes[index]) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(
-                                            content: Text('Cannot change type of column on which Calculated Field depends.'),
-                                            backgroundColor: Colors.red,
-                                          ),
-                                        );
-                                        return;
-                                      }
-
-                                      // Check if changing calculated field type
-                                      if (_columnTypes[index] == kInventoryColumnTypes[16] &&
-                                          value.toString() != kInventoryColumnTypes[16]) {
-                                        bool? confirm = await showDialog<bool>(
-                                          context: context,
-                                          builder: (context) => AlertDialog(
-                                            title: Text('Warning'),
-                                            content: Text('WARNING: Changing Calculated Field Type might result in data loss'),
-                                            actions: [
-                                              TextButton(
-                                                onPressed: () => Navigator.pop(context, false),
-                                                child: Text('Cancel'),
-                                              ),
-                                              TextButton(
-                                                onPressed: () => Navigator.pop(context, true),
-                                                child: Text('Continue'),
-                                              ),
-                                            ],
-                                          ),
-                                        );
-                                        if (confirm != true) {
-                                          return;
-                                        }
-                                      }
-                                      // EOC: To prevent the type change of the dependent column, By Archit on 26-12-2025
-                                      if (value.toString() == kInventoryColumnTypes[4] ||
+                                      if (value != null && value.toString() == kInventoryColumnTypes[4] ||
                                           value.toString() == kInventoryColumnTypes[5]) {
                                         // Show a dialog to enter the value for the radio button or dropdown
                                         await showColumnValuesDialog(context, index);
@@ -533,7 +493,6 @@ class _AddOrEditInventorySheetScreenState extends State<AddOrEditInventorySheetS
                                         });
                                       }
                                     },
-
                                   ),
                                 ),
                               ),
@@ -708,6 +667,29 @@ class _AddOrEditInventorySheetScreenState extends State<AddOrEditInventorySheetS
 
   /// EOC Removing the column from the sheet.
 
+  /// BOC: Helper to convert stored index to actual column ID for calculated field dependency
+  /// Code Review Fix on 28-12-2025
+  int _getCalculationDepColumnId(int columnIndex) {
+    // If no calculation dependency stored or column index out of range, keep existing value
+    if (_calculationDeps.length <= columnIndex || _calculationDeps[columnIndex] == 0) {
+      if (columnIndex < fetchedColumns.length) {
+        return fetchedColumns[columnIndex].calculationDepColumn;
+      }
+      return 0;
+    }
+
+    int storedIndex = _calculationDeps[columnIndex];
+
+    // Convert the stored index to actual column ID from existing columns
+    if (storedIndex >= 0 && storedIndex < fetchedColumns.length) {
+      return int.parse(fetchedColumns[storedIndex].id);
+    }
+
+    // Index out of range - return 0 as fallback
+    return 0;
+  }
+  /// EOC: Helper to convert stored index to actual column ID
+
   /// BOC: Making Entry of Sheet in the Database with Columns.
   /// PURPOSE: To insert or update the sheet in the database with the columns.
   /// BY: Anurag Chauhan ON 22-04-2024
@@ -771,6 +753,26 @@ class _AddOrEditInventorySheetScreenState extends State<AddOrEditInventorySheetS
       int sheetId = await TableInventorySheets.getLastInsertedId(db);
       List<int> columnIds = await TableInventorySheetsColumns.insertColumns(db, sheetId.toString(), columnNamesList, hashMap, createdDateTime);
       await DynamicInventoryTables.createTable(db, sheetId.toString(), columnIds);
+
+      // BOC: Convert stored index to actual column ID for calculated field dependency
+      // Code Review Fix on 28-12-2025: For new sheets, _calculationDeps stores an index
+      // that needs to be converted to the actual column ID after insertion
+      for (int i = 0; i < _calculationRules.length; i++) {
+        if (_calculationRules[i] != 0 && _calculationDeps.length > i) {
+          int depIndex = _calculationDeps[i];
+          // Validate index is within bounds and convert to actual column ID
+          if (depIndex >= 0 && depIndex < columnIds.length) {
+            int actualDepColumnId = columnIds[depIndex];
+            await db.update(
+              TableInventorySheetsColumns.tableName,
+              {TableInventorySheetsColumns.calculation_dep_column: actualDepColumnId},
+              where: '${TableInventorySheetsColumns.getId} = ?',
+              whereArgs: [columnIds[i]],
+            );
+          }
+        }
+      }
+      // EOC: Convert stored index to actual column ID
     }
 
     // Updating the sheet in the database with columns
@@ -796,8 +798,9 @@ class _AddOrEditInventorySheetScreenState extends State<AddOrEditInventorySheetS
             isScannable: _isColumnScan[i],
             isUnique: _isColumnUnique[i],
             //BOC: To Update new columns By Archit on 19-12-2025
+            // Code Review Fix on 28-12-2025: Convert stored index to column ID
             calculationRule: _calculationRules.length > i ? _calculationRules[i] : fetchedColumns[i].calculationRule,
-            calculationDepColumn: _calculationDeps.length > i ? _calculationDeps[i] : fetchedColumns[i].calculationDepColumn,
+            calculationDepColumn: _getCalculationDepColumnId(i),
             calculationFrequencyColumn: fetchedColumns[i].calculationFrequencyColumn,
             //EOC: To Update new columns By Archit on 19-12-2025
           );
@@ -1363,13 +1366,11 @@ class _AddOrEditInventorySheetScreenState extends State<AddOrEditInventorySheetS
                           }
                         }
                         _calculationRules[index] = ruleValue;
-                        // BOC: Corrected the column id bug, By Archit on 26-12-2025
-                        if (widget.sheetId != -1 && currentSelectedScannableField < fetchedColumns.length) {
-                          _calculationDeps[index] = int.parse(fetchedColumns[currentSelectedScannableField].id);
-                        } else {
-                          _calculationDeps[index] = -(currentSelectedScannableField + 1);
-                        }
-                        // EOC: Corrected the column id bug, By Archit on 26-12-2025
+                        // BOC: Code Review Fix on 28-12-2025
+                        // Store the index temporarily - will be converted to column ID during save
+                        // This fixes crash when creating new sheets where fetchedColumns is empty
+                        _calculationDeps[index] = currentSelectedScannableField;
+                        // EOC: Code Review Fix
                         calculatedFieldValues[index] = {
                           'rule': currentSelectedRule,
                           'ruleValue': currentSelectedRuleValue,

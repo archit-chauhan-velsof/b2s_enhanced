@@ -222,16 +222,34 @@ class DynamicInventoryTables {
   }
 
 
-  // update all form data into table
+  /// BOC: update all form data into table
+  /// PURPOSE: Updated to use parameterized queries to prevent SQL injection
+  /// MODIFIED BY: Code Review Fix ON 27-12-2025
   static Future<void> updateAllFormData(Database db, List<FieldIds> fieldIds, String fromID) async {
-    db.transaction((txn) async {
-      String query = updateQuery(fieldIds, fromID);
-      await txn.execute(query);
+    await db.transaction((txn) async {
+      String sheetId = fieldIds[0].sheetId;
+      Map<String, dynamic> values = {};
+
+      // Build values map for parameterized update
+      for (FieldIds fieldId in fieldIds) {
+        values['field_${fieldId.columnId}'] = fieldId.fieldValue;
+      }
+
+      // Use parameterized update to prevent SQL injection
+      await txn.update(
+        'Inventory_$sheetId',
+        values,
+        where: '_id = ?',
+        whereArgs: [fromID],
+      );
     });
-
   }
+  /// EOC
 
-  // update query
+  /// BOC: update query (DEPRECATED - kept for compatibility)
+  /// DEPRECATED: This method is deprecated due to SQL injection risk. Use updateAllFormData instead.
+  /// Use parameterized queries instead of string concatenation.
+  @Deprecated('Use parameterized queries in updateAllFormData instead')
   static String updateQuery(List<FieldIds> fieldsIdsList, String formId) {
     String sheetId = fieldsIdsList[0].sheetId;
     String query = 'UPDATE Inventory_$sheetId SET ';
@@ -253,6 +271,7 @@ class DynamicInventoryTables {
     query += ' WHERE _id = $formId';
     return query;
   }
+  /// EOC
 
   // get last inserted from id
   static Future<int> getLastInsertedFormId(Database db, String sheetId) async {

@@ -55,11 +55,11 @@ class TableInventorySheetsColumns {
         columnType: row[column_type],
         isScannable: row[is_scannable] == '1' ? true : false,
         isUnique: row[is_unique] == '1' ? true : false,
-        //BOC: Fetching  the new columns from the DB, By Archit on 19-12-205
+        //BOC: Fetching the new columns from the DB, By Archit on 19-12-2025
         calculationRule: row[calculation_rule] ?? 0,
         calculationDepColumn: row[calculation_dep_column] ?? 0,
         calculationFrequencyColumn: row[calculation_frequency_column] ?? 0,
-        //EOC: Fetching  the new columns from the DB, By Archit on 19-12-205
+        //EOC: Fetching the new columns from the DB, By Archit on 19-12-2025
       );
     }).toList();
     return columnList;

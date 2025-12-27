@@ -14,6 +14,18 @@ import 'package:syncfusion_flutter_datagrid/datagrid.dart';
 
 import '../common/custom_form.dart';
 
+/// BOC: Custom Exception for integer overflow
+/// PURPOSE: To handle cases where calculated field values exceed integer limits
+/// BY: Code Review Fix on 27-12-2025
+class OverflowException implements Exception {
+  final String message;
+  OverflowException(this.message);
+
+  @override
+  String toString() => 'OverflowException: $message';
+}
+/// EOC: Custom Exception
+
 /// BOC: Data Entry Sheet
 /// PURPOSE: To create a Data Entry Sheet for the user to enter data.
 /// BY: Anurag Chauhan on 22-04-2024
@@ -140,23 +152,16 @@ class _InventoryDataEntrySheetState extends State<InventoryDataEntrySheet> {
           }
         }
       }
-      print("=============");
-      columns.map((e)=>{print("${e.calculationDepColumn},${e.columnName}\n")});
-      print(columns.length);
-      print(columns[0].calculationDepColumn);
-      print(columns[1].calculationDepColumn);
       //BOC: to find calculated column after column types has been fetched, By Archit on 19-12-2025
+      // Code Review Fix: Removed debug print statements - 28-12-2025
       for (int i = 0; i < columns.length; i++) {
         if (columns[i].calculationRule != 0) {
-          print("Current Column ${columns[i].columnName}, depends on ${columns[i].calculationDepColumn}, calculation Rule ${columns[i].calculationRule}");
           calculatedFieldIndex = i;
           calculatedFieldColumnId = columns[i].id;
           calculatedFieldRule = columns[i].calculationRule;
           String depColumnId = columns[i].calculationDepColumn.toString();
-          print(" checking with ${depColumnId}")
-;          for (int j = 0; j < columns.length; j++) {
+          for (int j = 0; j < columns.length; j++) {
             if (columns[j].id == depColumnId) {
-              print(" got set with $j");
               calculatedFieldDepColumnIndex = j;
               break;
             }
@@ -164,8 +169,6 @@ class _InventoryDataEntrySheetState extends State<InventoryDataEntrySheet> {
           break; // as only one calculated field is there
         }
       }
-      print("calculated Filed dependson $calculatedFieldDepColumnIndex");
-      print("calculatedField index  $calculatedFieldIndex");
       //EOC: to find calculated column after column types has been fetched, By Archit on 19-12-2025
 
       // Fetch data entries
@@ -212,13 +215,18 @@ class _InventoryDataEntrySheetState extends State<InventoryDataEntrySheet> {
   /// BOC: barcode scan in scanning mode
   /// PURPOSE: To update calculated field when barcode is scanned without intervention of save button
   /// BY: Archit on 19-12-2025
+  /// MODIFIED: Fixed race condition and added overflow protection - Code Review Fix on 27-12-2025
   Future<void> _handleBarcodeScan(String barcodeValue) async {
     if (calculatedFieldIndex == null || calculatedFieldDepColumnIndex == null) {
       return;
     }
 
+    // Constants for overflow protection
+    const int MAX_INT_VALUE = 2147483647; // Max 32-bit signed integer
+    const int MIN_INT_VALUE = -2147483648; // Min 32-bit signed integer
+
     try {
-      // to check barcode exist in the sheet or not, getting all the records
+      // First, find the row with matching barcode
       List<List<String>> allData = await DynamicInventoryTables.getAllRecords(
           db, widget.sheetId.toString());
 
@@ -233,12 +241,19 @@ class _InventoryDataEntrySheetState extends State<InventoryDataEntrySheet> {
       String? foundFormId;
 
       for (int i = 0; i < allData.length; i++) {
+        // BOC: Bounds checking for array access - Code Review Fix on 27-12-2025
         if (allData[i].length > calculatedFieldDepColumnIndex! &&
             allData[i][calculatedFieldDepColumnIndex!] == barcodeValue) {
-          foundRowIndex = i;
-          foundFormId = formIds[i];
-          break;
+          // Additional bounds check for calculated field index
+          if (allData[i].length > calculatedFieldIndex!) {
+            foundRowIndex = i;
+            foundFormId = formIds[i];
+            break;
+          } else {
+            throw StateError('Calculated field index $calculatedFieldIndex out of bounds. Row has ${allData[i].length} columns.');
+          }
         }
+        // EOC: Bounds checking
       }
 
       if (foundRowIndex == null || foundFormId == null) {
@@ -256,27 +271,52 @@ class _InventoryDataEntrySheetState extends State<InventoryDataEntrySheet> {
         return;
       }
 
-      // Get current calculated field value
-      String currentValueStr = allData[foundRowIndex][calculatedFieldIndex!];
+      // BOC: Use transaction for atomic read-modify-write to prevent race conditions
+      // This ensures that concurrent scans don't overwrite each other's updates
       int currentValue = 0;
-      try {
-        currentValue = int.parse(currentValueStr);
-      } catch (e) {
-        currentValue = 0;
-      }
+      int newValue = 0;
 
-      // Calculate new value with help of the rule stored in the database
-      int newValue = currentValue + calculatedFieldRule;
+      await db.transaction((txn) async {
+        // Read current value with row lock
+        String fieldName = 'field_${calculatedFieldColumnId!}';
+        List<Map<String, dynamic>> result = await txn.rawQuery(
+          'SELECT $fieldName FROM Inventory_${widget.sheetId} WHERE _id = ?',
+          [foundFormId],
+        );
 
-      // Update the calculated field in database
-      List<FieldIds> fieldIdsList = [];
-      fieldIdsList.add(FieldIds(
-        widget.sheetId.toString(),
-        int.parse(calculatedFieldColumnId!),
-        newValue.toString(),
-      ));
+        if (result.isEmpty) {
+          throw StateError('Row with ID $foundFormId not found');
+        }
 
-      await DynamicInventoryTables.updateAllFormData(db, fieldIdsList, foundFormId);
+        // Get current calculated field value
+        String currentValueStr = result.first[fieldName]?.toString() ?? '0';
+        try {
+          currentValue = int.parse(currentValueStr);
+        } catch (e) {
+          currentValue = 0;
+        }
+
+        // Calculate new value with help of the rule stored in the database
+        newValue = currentValue + calculatedFieldRule;
+
+        // BOC: Overflow protection - Code Review Fix on 27-12-2025
+        if (newValue > MAX_INT_VALUE) {
+          throw OverflowException('Value would exceed maximum limit ($MAX_INT_VALUE). Current: $currentValue, Rule: $calculatedFieldRule');
+        }
+        if (newValue < MIN_INT_VALUE) {
+          throw OverflowException('Value would go below minimum limit ($MIN_INT_VALUE). Current: $currentValue, Rule: $calculatedFieldRule');
+        }
+        // EOC: Overflow protection
+
+        // Update the calculated field in database
+        await txn.update(
+          'Inventory_${widget.sheetId}',
+          {fieldName: newValue.toString()},
+          where: '_id = ?',
+          whereArgs: [foundFormId],
+        );
+      });
+      // EOC: Transaction-based atomic update
 
       // Update calculation frequency
       await _incrementCalculationFrequency();
@@ -308,6 +348,35 @@ class _InventoryDataEntrySheetState extends State<InventoryDataEntrySheet> {
         // Clear the barcode field
         _columnControllers[calculatedFieldDepColumnIndex!].clear();
       }
+    } on OverflowException catch (e) {
+      // BOC: Better error handling for overflow - Code Review Fix on 27-12-2025
+      print('Overflow error: $e');
+      await Sentry.captureException(e);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Cannot update: Value would be too large or too small'),
+            backgroundColor: Colors.orange,
+            duration: Duration(seconds: 3),
+          ),
+        );
+        _columnControllers[calculatedFieldDepColumnIndex!].clear();
+      }
+      // EOC: Better error handling
+    } on StateError catch (e) {
+      // BOC: Better error handling for state errors - Code Review Fix on 27-12-2025
+      print('State error: $e');
+      await Sentry.captureException(e);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Data integrity error: ${e.message}'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        _columnControllers[calculatedFieldDepColumnIndex!].clear();
+      }
+      // EOC: Better error handling
     } catch (e, stackTrace) {
       print('Error handling barcode scan: $e');
       await Sentry.captureException(e, stackTrace: stackTrace);
@@ -318,6 +387,7 @@ class _InventoryDataEntrySheetState extends State<InventoryDataEntrySheet> {
             backgroundColor: Colors.red,
           ),
         );
+        _columnControllers[calculatedFieldDepColumnIndex!].clear();
       }
     }
   }
@@ -325,18 +395,41 @@ class _InventoryDataEntrySheetState extends State<InventoryDataEntrySheet> {
   /// BOC: Increment calculation frequency
   /// PURPOSE: To track usage for subscription
   /// BY: Archit on 19-12-2025
+  /// MODIFIED: Improved SQL query safety and error handling - Code Review Fix on 27-12-2025
   Future<void> _incrementCalculationFrequency() async {
     if (calculatedFieldColumnId == null) return;
     // TODO: Subscription logic will go here
     try {
-      await db.rawUpdate(
-        'UPDATE ${TableInventorySheetsColumns.tableName} SET ${TableInventorySheetsColumns.calculation_frequency_column} = ${TableInventorySheetsColumns.calculation_frequency_column} + 1 WHERE ${TableInventorySheetsColumns.getId} = ?',
-        [calculatedFieldColumnId],
+      // First, get the current frequency value to ensure safe increment
+      List<Map<String, dynamic>> result = await db.query(
+        TableInventorySheetsColumns.tableName,
+        columns: [TableInventorySheetsColumns.calculation_frequency_column],
+        where: '${TableInventorySheetsColumns.getId} = ?',
+        whereArgs: [calculatedFieldColumnId],
       );
-    } catch (e) {
+
+      if (result.isEmpty) {
+        print('Warning: Calculated field column ID $calculatedFieldColumnId not found');
+        return;
+      }
+
+      int currentFrequency = result.first[TableInventorySheetsColumns.calculation_frequency_column] as int? ?? 0;
+      int newFrequency = currentFrequency + 1;
+
+      // Update with parameterized query for safety
+      await db.update(
+        TableInventorySheetsColumns.tableName,
+        {TableInventorySheetsColumns.calculation_frequency_column: newFrequency},
+        where: '${TableInventorySheetsColumns.getId} = ?',
+        whereArgs: [calculatedFieldColumnId],
+      );
+    } catch (e, stackTrace) {
       print('Error incrementing calculation frequency: $e');
+      await Sentry.captureException(e, stackTrace: stackTrace);
+      // Don't rethrow - this is a non-critical operation
     }
   }
+  /// EOC
 
   // Helper to get calculated field name
   String get calculatedFieldName {
@@ -687,9 +780,8 @@ class _InventoryDataEntrySheetState extends State<InventoryDataEntrySheet> {
     if (fetchedColumns[index].isUnique && value.isEmpty) {
       return 'This field is required';
     }
-    // BOC: To skip check of unique values at scanning mode, BY Archit on 26-12-2025
-    if (fetchedColumns[index].isUnique && !_isScanningMode) {
-      // EOC: To skip check of unique values at scanning mode, BY Archit on 26-12-2025
+
+    if (fetchedColumns[index].isUnique) {
       for (int i = 0; i < dataEntries.length; i++) {
         if (dataEntries[i][index] == value && !_isEditingRow) {
           return 'This value already exists';

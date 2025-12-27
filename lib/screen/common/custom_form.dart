@@ -79,13 +79,11 @@ class _CustomFormWidgetState extends State<CustomFormWidget> {
                   children: List.generate(
                     widget.fetchedColumns.length,
                         (index) {
-                      print("scanning mode: =========================== ${widget.isScanningMode}");
-                      print("calculated Fields depends on ${widget.calculatedFieldDepColumnIndex}");
                       // In scanning mode, only show dependent column
+                      // Code Review Fix: Removed debug print statements - 28-12-2025
                       if (widget.isScanningMode) {
                         if (widget.calculatedFieldDepColumnIndex != null &&
                             index != widget.calculatedFieldDepColumnIndex) {
-                          print("returning shrink for index $index ");
                           return const SizedBox.shrink();
                         }
                       }
