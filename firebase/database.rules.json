@@ -1,16 +1,195 @@
 {
   "rules": {
+    "force_update": {
+      ".read": true,
+      ".write": false
+    },
+
     "enterprises": {
       ".read": true,
-      ".write": true
+      ".indexOn": ["unique_enterprise_id"],
+      "$enterpriseId": {
+        ".write": true,
+        ".validate": "newData.hasChildren(['enterprise_name', 'unique_enterprise_id'])",
+        "enterprise_name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
+        },
+        "unique_enterprise_id": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 50"
+        },
+        "owner_id": {
+          ".validate": "newData.isString() && newData.val().length <= 254"
+        },
+        "owner_name": {
+          ".validate": "newData.isString() && newData.val().length <= 100"
+        },
+        "has_subscription": {
+          ".validate": "newData.isBoolean()"
+        },
+        "number_of_users": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000"
+        },
+        "purchase_sku": {
+          ".validate": "newData.isString()"
+        },
+        "purchase_token": {
+          ".validate": "newData.isString()"
+        },
+        "subscription_platform": {
+          ".validate": "newData.isString() && (newData.val() == 'Android' || newData.val() == 'iOS' || newData.val() == '')"
+        },
+        "subscription_expiry_date": {
+          ".validate": "newData.isString()"
+        },
+        "created_date": {
+          ".validate": "newData.isString()"
+        },
+        "modified_date": {
+          ".validate": "newData.isString()"
+        },
+        "id": {
+          ".validate": "newData.isString()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     },
+
     "users": {
       ".read": true,
-      ".write": true
+      "$enterpriseId": {
+        "$userId": {
+          ".write": true,
+          ".validate": "newData.hasChildren(['email_id', 'user_name'])",
+          "email_id": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 254"
+          },
+          "password": {
+            ".validate": "newData.isString() && newData.val().length == 32"
+          },
+          "user_name": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
+          },
+          "user_type": {
+            ".validate": "newData.isString() && (newData.val() == 'Admin' || newData.val() == 'Normal')"
+          },
+          "enterprise_id": {
+            ".validate": "newData.isString()"
+          },
+          "enterprise_name": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "created_date": {
+            ".validate": "newData.isString()"
+          },
+          "modified_date": {
+            ".validate": "newData.isString()"
+          },
+          "id": {
+            ".validate": "newData.isString()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     },
+
+    "sheets": {
+      ".read": true,
+      "$enterpriseId": {
+        ".write": true,
+        "$sheetId": {
+          ".validate": "newData.hasChildren(['sheet_name'])",
+          "sheet_name": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
+          },
+          "created_date": {
+            ".validate": "newData.isString()"
+          },
+          "modified_date": {
+            ".validate": "newData.isString()"
+          },
+          "created_by": {
+            ".validate": "newData.isString()"
+          },
+          "assigned_users": {
+            ".validate": true
+          },
+          "$other": {
+            ".validate": true
+          }
+        }
+      }
+    },
+
+    "sheet_columns": {
+      ".read": true,
+      "$enterpriseId": {
+        "$sheetId": {
+          ".write": true,
+          "$columnId": {
+            ".validate": "newData.hasChildren(['column_name'])",
+            "column_name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
+            },
+            "column_type": {
+              ".validate": "newData.isString()"
+            },
+            "$other": {
+              ".validate": true
+            }
+          }
+        }
+      }
+    },
+
+    "sheet_values": {
+      ".read": true,
+      "$enterpriseId": {
+        "$sheetId": {
+          ".write": true,
+          "$rowId": {
+            ".validate": true
+          }
+        }
+      }
+    },
+
+    "enterprise_users_map": {
+      ".read": true,
+      "$encodedEmail": {
+        ".write": true,
+        "$mappingId": {
+          ".validate": true
+        }
+      }
+    },
+
     "password_reset_tokens": {
       ".read": true,
-      ".write": true
+      ".write": true,
+      "$encodedEmail": {
+        ".validate": "newData.hasChildren(['token', 'expiry'])",
+        "token": {
+          ".validate": "newData.isString() && newData.val().length == 64"
+        },
+        "expiry": {
+          ".validate": "newData.isNumber()"
+        },
+        "enterprise_id": {
+          ".validate": "newData.isString()"
+        },
+        "created_at": {
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+
+    "$other": {
+      ".read": false,
+      ".write": false
     }
   }
 }
