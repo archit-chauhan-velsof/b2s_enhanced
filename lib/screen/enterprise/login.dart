@@ -10,6 +10,7 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 
 import '../../model/enterprise_login.dart';
 import '../home/home_screen.dart';
+import 'forgot_password_screen.dart';
 
 /// BOC: Login Screen
 /// PURPOSE: This screen will show the login screen for the enterprise.
@@ -133,6 +134,28 @@ class _LoginScreenState extends State<LoginScreen> {
                                 style: TextStyle(color: Colors.white),
                               ),
                             ),
+                            // BOC: Forgot Password Link - Added by Claude Code on 28-12-2025
+                            SizedBox(height: 16),
+                            Center(
+                              child: TextButton(
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => const ForgotPasswordScreen(),
+                                    ),
+                                  );
+                                },
+                                child: Text(
+                                  'Forgot Password?',
+                                  style: TextStyle(
+                                    color: Theme.of(context).primaryColor,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            // EOC: Forgot Password Link
                           ],
                         ),
                       ),

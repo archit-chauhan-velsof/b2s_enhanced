@@ -59,3 +59,8 @@ android/signing_file/
 *.jks
 google-services.json
 GoogleService-Info.plist
+
+# Firebase Cloud Functions
+firebase/functions/node_modules/
+firebase/functions/.runtimeconfig.json
+firebase/.firebaserc

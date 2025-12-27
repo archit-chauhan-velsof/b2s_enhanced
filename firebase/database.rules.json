@@ -1,0 +1,16 @@
+{
+  "rules": {
+    "enterprises": {
+      ".read": true,
+      ".write": true
+    },
+    "users": {
+      ".read": true,
+      ".write": true
+    },
+    "password_reset_tokens": {
+      ".read": true,
+      ".write": true
+    }
+  }
+}
