@@ -3,6 +3,8 @@ import 'package:barcodetosheet/screen/common/settings.dart';
 import 'package:barcodetosheet/screen/common/store.dart';
 import 'package:barcodetosheet/screen/enterprise/enterprise_setup.dart';
 import 'package:barcodetosheet/screen/enterprise/login.dart';
+import 'package:barcodetosheet/screen/enterprise/forgot_password_screen.dart';
+import 'package:barcodetosheet/screen/enterprise/reset_password_screen.dart';
 import 'package:barcodetosheet/screen/home/home_screen.dart';
 import 'package:barcodetosheet/screen/pro/import_csv_excel.dart';
 import 'package:barcodetosheet/screen/pro/inventory_sheets_grid.dart';
@@ -66,6 +68,21 @@ class Routes {
         );
       case ExportedFilesScreen.routeName:
         return MaterialPageRoute(builder: (_) => const ExportedFilesScreen());
+      // BOC: Forgot Password Routes - Added by Claude Code on 28-12-2025
+      case ForgotPasswordScreen.route:
+        return MaterialPageRoute(
+          settings: RouteSettings(name: ForgotPasswordScreen.route),
+          builder: (_) => const ForgotPasswordScreen(),
+        );
+      case ResetPasswordScreen.route:
+        if (settings.arguments is String) {
+          return MaterialPageRoute(
+            settings: RouteSettings(name: ResetPasswordScreen.route),
+            builder: (_) => ResetPasswordScreen(email: settings.arguments as String),
+          );
+        }
+        return null;
+      // EOC: Forgot Password Routes
       case "view_db":
         if (kDebugMode)
           return MaterialPageRoute(builder: (_) => const DebugDatabaseViewer());
