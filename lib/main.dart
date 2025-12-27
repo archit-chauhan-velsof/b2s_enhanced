@@ -7,6 +7,7 @@ import 'package:barcodetosheet/provider/user_provider.dart';
 import 'package:barcodetosheet/provider/export_provider.dart';
 import 'package:barcodetosheet/routes.dart';
 import 'package:barcodetosheet/screen/splash_screen.dart';
+import 'package:barcodetosheet/helper/firebase_session_helper.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +18,11 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
+  // BOC: Initialize Firebase Anonymous Auth for security (Phase 2)
+  // This creates an auth.uid that security rules can use to verify sessions
+  // BY: Claude Code on 28-12-2025
+  await FirebaseSessionHelper().initializeAnonymousAuth();
+  // EOC: Initialize Firebase Anonymous Auth
   if(kDebugMode) {
     MobileAds.instance.initialize().then((InitializationStatus status) async {
       RequestConfiguration configuration = RequestConfiguration(

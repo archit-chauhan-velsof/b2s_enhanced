@@ -263,8 +263,11 @@ class _HomeScreenState extends State<HomeScreen>
             child: Text('Cancel'),
           ),
           ElevatedButton(
-            onPressed: () {
-              LocalSharedPreference().setIsLoggedIn(false);
+            onPressed: () async {
+              // BOC: Use performLogout to clear Firebase session (Phase 2 security)
+              // BY: Claude Code on 28-12-2025
+              await performLogout();
+              // EOC
               setState(() {
                 isLoggedIn = false;
               });

@@ -3,6 +3,7 @@ import 'dart:developer';
 import 'package:barcodetosheet/common/common_methods.dart';
 import 'package:barcodetosheet/database/database_helper.dart';
 import 'package:barcodetosheet/database/table_enterprises.dart';
+import 'package:barcodetosheet/helper/firebase_session_helper.dart';
 import 'package:barcodetosheet/helper/local_shared_preferences.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
@@ -243,6 +244,16 @@ class _LoginScreenState extends State<LoginScreen> {
       LocalSharedPreference().setIsSubscribed(enterpriseDetails['has_subscription'] ?? false);
       LocalSharedPreference().setNoOfUsers(enterpriseDetails['number_of_users'] ?? 0);
       LocalSharedPreference().setPurchaseSku(enterpriseDetails['purchase_sku'] ?? '');
+
+      // BOC: Create Firebase session for security rules (Phase 2)
+      // Links anonymous auth UID to this enterprise for access control
+      // BY: Claude Code on 28-12-2025
+      await FirebaseSessionHelper().createSession(
+        enterpriseId: enterpriseId,
+        email: _emailController.text.trim(),
+        userType: user['user_type'] ?? 'Normal',
+      );
+      // EOC: Create Firebase session
 
       final db = (await DatabaseHelper().database)!;
       final enterpriseLogin = EnterpriseLogin(
