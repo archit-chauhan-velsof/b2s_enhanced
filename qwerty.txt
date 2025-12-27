@@ -1,0 +1,1567 @@
+# Calculated Field Feature - Implementation Guide
+
+This document provides detailed instructions for implementing the Calculated Field feature with exact line numbers, code snippets, and step-by-step changes.
+
+---
+
+## Table of Contents
+1. [Database Model Updates](#1-database-model-updates)
+2. [Complete Calculated Field Dialog](#2-complete-calculated-field-dialog)
+3. [Update Sheet Creation/Editing Logic](#3-update-sheet-creationediting-logic)
+4. [Add Function to Check for Calculated Field](#4-add-function-to-check-for-calculated-field)
+5. [Create Mode Selection Modal](#5-create-mode-selection-modal)
+6. [Integrate Mode Selection in Sheet Opening](#6-integrate-mode-selection-in-sheet-opening)
+7. [Update Data Entry Sheet for Scanning Mode](#7-update-data-entry-sheet-for-scanning-mode)
+8. [Handle Calculated Field in Normal Mode](#8-handle-calculated-field-in-normal-mode)
+9. [Add Edit Restrictions](#9-add-edit-restrictions)
+
+---
+
+## 1. Database Model Updates
+
+### File: `lib/database/table_inventory_sheets_columns.dart`
+
+#### 1.1 Add Constants for New Columns
+**Location**: After line 18 (after `modified_date` constant)
+
+```dart
+  static const String calculation_rule = 'calculation_rule';
+  static const String calculation_dep_column = 'calculation_dep_column';
+  static const String calculation_frequency_column = 'calculation_frequency_column';
+```
+
+#### 1.2 Update `fetchAllSheetColumnsOfSheet` Method
+**Location**: Lines 43-51, replace the entire `InventorySheetColumn` creation
+
+**OLD CODE (lines 43-51):**
+```dart
+    List<InventorySheetColumn> columnList = localList.map((row) {
+      return InventorySheetColumn(
+        id: row[_id].toString(),
+        columnName: row[column_name],
+        columnType: row[column_type],
+        isScannable: row[is_scannable] == '1' ? true : false,
+        isUnique: row[is_unique] == '1' ? true : false,
+      );
+    }).toList();
+```
+
+**NEW CODE:**
+```dart
+    List<InventorySheetColumn> columnList = localList.map((row) {
+      return InventorySheetColumn(
+        id: row[_id].toString(),
+        columnName: row[column_name],
+        columnType: row[column_type],
+        isScannable: row[is_scannable] == '1' ? true : false,
+        isUnique: row[is_unique] == '1' ? true : false,
+        calculationRule: row[calculation_rule] ?? 0,
+        calculationDepColumn: row[calculation_dep_column] ?? 0,
+        calculationFrequencyColumn: row[calculation_frequency_column] ?? 0,
+      );
+    }).toList();
+```
+
+#### 1.3 Update `insertColumns` Method
+**Location**: Lines 72-85, update the INSERT query
+
+**OLD CODE (lines 72-76):**
+```dart
+        int id = await database.rawInsert(
+          '''
+          INSERT INTO $tableName($sheet_id, $column_name, $column_type, $is_scannable, $is_unique, $created_date, $modified_date)
+          VALUES(?, ?, ?, ?, ?, ?, ?)
+          ''',
+```
+
+**NEW CODE:**
+```dart
+        int id = await database.rawInsert(
+          '''
+          INSERT INTO $tableName($sheet_id, $column_name, $column_type, $is_scannable, $is_unique, $calculation_rule, $calculation_dep_column, $calculation_frequency_column, $created_date, $modified_date)
+          VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ''',
+```
+
+**Location**: Lines 77-85, update the values array
+
+**OLD CODE:**
+```dart
+          [
+            sheetID,
+            columnName.columnName,
+            columnName.columnType,
+            columnName.isScannable,
+            columnName.isUnique,
+            createdDateTime,
+            createdDateTime,
+          ],
+```
+
+**NEW CODE:**
+```dart
+          [
+            sheetID,
+            columnName.columnName,
+            columnName.columnType,
+            columnName.isScannable,
+            columnName.isUnique,
+            columnName.calculationRule ?? 0,
+            columnName.calculationDepColumn ?? 0,
+            columnName.calculationFrequencyColumn ?? 0,
+            createdDateTime,
+            createdDateTime,
+          ],
+```
+
+#### 1.4 Update `updateColumns` Method
+**Location**: Lines 103-111, update the batch.update map
+
+**OLD CODE (lines 105-110):**
+```dart
+          {
+            column_name: columnName.columnName,
+            column_type: columnName.columnType,
+            is_scannable: columnName.isScannable,
+            is_unique: columnName.isUnique,
+            modified_date: modifiedDate,
+          },
+```
+
+**NEW CODE:**
+```dart
+          {
+            column_name: columnName.columnName,
+            column_type: columnName.columnType,
+            is_scannable: columnName.isScannable,
+            is_unique: columnName.isUnique,
+            calculation_rule: columnName.calculationRule ?? 0,
+            calculation_dep_column: columnName.calculationDepColumn ?? 0,
+            calculation_frequency_column: columnName.calculationFrequencyColumn ?? 0,
+            modified_date: modifiedDate,
+          },
+```
+
+#### 1.5 Add New Method: `hasCalculatedField`
+**Location**: After line 149 (after `getColumnUniqueFeatureByColumnID` method), before the closing brace of `TableInventorySheetsColumns` class
+
+```dart
+  /// BOC: Check if sheet has calculated field
+  /// PURPOSE: To check if the sheet has any column with calculation_rule != 0
+  /// BY: [Your Name] ON [Date]
+  static Future<bool> hasCalculatedField(Database database, String sheetId) async {
+    try {
+      List<Map<String, dynamic>> result = await database.rawQuery(
+        'SELECT COUNT(*) as count FROM $tableName WHERE $sheet_id = ? AND $calculation_rule != 0',
+        [sheetId]
+      );
+      if (result.isNotEmpty) {
+        return (result.first['count'] as int) > 0;
+      }
+    } catch (e) {
+      print('Error checking calculated field: $e');
+    }
+    return false;
+  }
+
+  /// BOC: Get calculated field column info
+  /// PURPOSE: To get the calculated field column and its dependent column info
+  /// BY: [Your Name] ON [Date]
+  static Future<Map<String, dynamic>?> getCalculatedFieldInfo(Database database, String sheetId) async {
+    try {
+      List<Map<String, dynamic>> result = await database.rawQuery(
+        'SELECT $_id, $column_name, $calculation_rule, $calculation_dep_column FROM $tableName WHERE $sheet_id = ? AND $calculation_rule != 0 LIMIT 1',
+        [sheetId]
+      );
+      if (result.isNotEmpty) {
+        return result.first;
+      }
+    } catch (e) {
+      print('Error getting calculated field info: $e');
+    }
+    return null;
+  }
+```
+
+#### 1.6 Update `InventorySheetColumn` Class
+**Location**: Lines 153-161, update the class definition
+
+**OLD CODE:**
+```dart
+class InventorySheetColumn {
+  final String id;
+  final String columnName;
+  final String columnType;
+  final bool isScannable;
+  final bool isUnique;
+
+  InventorySheetColumn({required this.id, required this.columnName, required this.columnType, required this.isScannable, required this.isUnique});
+}
+```
+
+**NEW CODE:**
+```dart
+class InventorySheetColumn {
+  final String id;
+  final String columnName;
+  final String columnType;
+  final bool isScannable;
+  final bool isUnique;
+  final int calculationRule;
+  final int calculationDepColumn;
+  final int calculationFrequencyColumn;
+
+  InventorySheetColumn({
+    required this.id,
+    required this.columnName,
+    required this.columnType,
+    required this.isScannable,
+    required this.isUnique,
+    this.calculationRule = 0,
+    this.calculationDepColumn = 0,
+    this.calculationFrequencyColumn = 0,
+  });
+}
+```
+
+---
+
+## 2. Complete Calculated Field Dialog
+
+### File: `lib/screen/pro/add_or_edit_inventory_sheet.dart`
+
+#### 2.1 Update `getData()` Method to Load Calculated Field Data
+**Location**: Lines 56-94, update the loop that processes fetched columns
+
+**Find this section (around line 60-78):**
+```dart
+      for (int i = 0; i < fetchedColumns.length; i++) {
+        final controller = TextEditingController(text: fetchedColumns[i].columnName);
+        _columnControllers.add(controller);
+        _isColumnScan.add(fetchedColumns[i].isScannable);
+        _isColumnUnique.add(fetchedColumns[i].isUnique);
+        _columnTypes.add(fetchedColumns[i].columnType);
+        FocusNode focusNode = FocusNode();
+        _columnFocusNodes.add(focusNode);
+```
+
+**Add after line 65 (after `_isColumnUnique.add`):**
+```dart
+        _calculationRules.add(fetchedColumns[i].calculationRule);
+        _calculationDeps.add(fetchedColumns[i].calculationDepColumn);
+```
+
+#### 2.2 Complete `showCalculatedValuesDialog` Method
+**Location**: Lines 1004-1232, replace the entire method
+
+**REPLACE ENTIRE METHOD with this:**
+
+```dart
+  /// BOC: Show Calculated Values Dialog.
+  /// PURPOSE: To show the dialog to select the rules and dependent fields.
+  /// BY: Archit ON 18-12-2025
+  showCalculatedValuesDialog(BuildContext context, int index) async {
+    final List<int> scannableUniqueIndexes = [];
+    final List<int> ruleValues = List.generate(10, (i) => i + 1);
+
+    // Filter columns to show only those that are Unique + Scannable
+    for (int i = 0; i < _columnControllers.length; i++) {
+      if (_isColumnScan[i] == true && _isColumnUnique[i] == true && i != index) {
+        scannableUniqueIndexes.add(i);
+      }
+    }
+
+    // Check if no valid columns available
+    if (scannableUniqueIndexes.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No Unique + Scannable columns available. Please mark a column as both Unique and Scannable first.'),
+        ),
+      );
+      // Reset column type back
+      setState(() {
+        _columnTypes[index] = 'Text';
+      });
+      return;
+    }
+
+    // Get stored values if editing
+    int storedRule = _calculationRules.length > index ? _calculationRules[index] : 0;
+    String selectedRule = storedRule < 0 ? kCalculationRuleType[1] : kCalculationRuleType[0];
+    int selectedRuleValue = storedRule == 0 ? 1 : storedRule.abs();
+    int selectedScannableField = _calculationDeps.length > index && _calculationDeps[index] != 0
+        ? _calculationDeps[index]
+        : (scannableUniqueIndexes.isNotEmpty ? scannableUniqueIndexes.first : -1);
+
+    await showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setState) {
+            final _formKey = GlobalKey<FormState>();
+            String currentSelectedRule = selectedRule;
+            int currentSelectedRuleValue = selectedRuleValue;
+            int currentSelectedScannableField = selectedScannableField;
+
+            return WillPopScope(
+              onWillPop: () async {
+                // Reset column type if cancelled
+                setState(() {
+                  _columnTypes[index] = 'Text';
+                });
+                Navigator.of(context).pop();
+                return Future.value(true);
+              },
+              child: AlertDialog(
+                title: Text(
+                  'Add Calculation Rules',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.green,
+                  ),
+                ),
+                content: Form(
+                  key: _formKey,
+                  child: SizedBox(
+                    width: double.maxFinite,
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Warning about trial version
+                          Container(
+                            padding: EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.orange.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.orange),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(Icons.info_outline, color: Colors.orange),
+                                SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'This is a trial version of Calculated Field feature.',
+                                    style: TextStyle(fontSize: 14, color: Colors.orange[900]),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          SizedBox(height: 16),
+                          // Purchase button
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              Navigator.of(context).pop();
+                              // Navigate to store/paywall
+                              Navigator.pushNamed(context, 'store'); // Adjust route name as needed
+                            },
+                            icon: Icon(Icons.shopping_cart),
+                            label: Text('Purchase now'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.green,
+                              foregroundColor: Colors.white,
+                            ),
+                          ),
+                          SizedBox(height: 16),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 8,
+                            children: [
+                              Icon(
+                                Icons.warning,
+                                color: Colors.yellow,
+                              ),
+                              Expanded(
+                                child: Text(
+                                  'The dependent column must be Unique + Scannable. Only such columns are shown below.',
+                                  style: TextStyle(fontSize: 14),
+                                  softWrap: true,
+                                  maxLines: null,
+                                ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: 16),
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                                vertical: 8, horizontal: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.green.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  flex: 6,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(
+                                        left: 5.0, right: 5.0),
+                                    child: Text(
+                                      'Rule',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.green[800],
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  flex: 4,
+                                  child: Text(
+                                    'Value',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.green[800],
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(width: 30),
+                              ],
+                            ),
+                          ),
+                          SizedBox(height: 8),
+                          Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            elevation: 1,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(8.0),
+                              child: Column(
+                                children: [
+                                  DropdownButtonFormField<String>(
+                                    value: currentSelectedRule,
+                                    decoration: InputDecoration(
+                                      labelText: 'Calculation Rule',
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      isDense: true,
+                                    ),
+                                    items: kCalculationRuleType
+                                        .map((rule) => DropdownMenuItem<String>(
+                                        value: rule, child: Text(rule)))
+                                        .toList(),
+                                    onChanged: (value) {
+                                      setState(() {
+                                        currentSelectedRule = value!;
+                                      });
+                                    },
+                                    validator: (value) {
+                                      if (value == null || value.isEmpty) {
+                                        return 'Please select a rule';
+                                      }
+                                      return null;
+                                    },
+                                  ),
+                                  const SizedBox(height: 8),
+                                  DropdownButtonFormField<int>(
+                                    value: currentSelectedRuleValue,
+                                    decoration: InputDecoration(
+                                      labelText: 'Rule Value',
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      isDense: true,
+                                    ),
+                                    items: ruleValues
+                                        .map((val) => DropdownMenuItem<int>(
+                                        value: val, child: Text('$val')))
+                                        .toList(),
+                                    onChanged: (value) {
+                                      setState(() {
+                                        currentSelectedRuleValue = value ?? 1;
+                                      });
+                                    },
+                                    validator: (value) {
+                                      if (value == null) {
+                                        return 'Please select a value';
+                                      }
+                                      return null;
+                                    },
+                                  ),
+                                  const SizedBox(height: 8),
+                                  DropdownButtonFormField<int>(
+                                    decoration: InputDecoration(
+                                      labelText: 'Dependent Column',
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      isDense: true,
+                                    ),
+                                    value: currentSelectedScannableField != -1
+                                        ? currentSelectedScannableField
+                                        : null,
+                                    hint: const Text('Select Scannable Field'),
+                                    items: scannableUniqueIndexes.map((i) {
+                                      return DropdownMenuItem<int>(
+                                        value: i,
+                                        child: Text(_columnControllers[i].text),
+                                      );
+                                    }).toList(),
+                                    onChanged: (value) {
+                                      setState(() {
+                                        currentSelectedScannableField = value ?? -1;
+                                      });
+                                    },
+                                    validator: (value) {
+                                      if (value == null || value == -1) {
+                                        return 'Please select a dependent column';
+                                      }
+                                      return null;
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () {
+                      // Reset column type if cancelled
+                      setState(() {
+                        _columnTypes[index] = 'Text';
+                      });
+                      Navigator.of(context).pop();
+                    },
+                    child: Text('Cancel',
+                        style: TextStyle(color: Colors.grey[700])),
+                  ),
+                  ElevatedButton(
+                    onPressed: () {
+                      if (!_formKey.currentState!.validate()) {
+                        return;
+                      }
+                      _formKey.currentState!.save();
+                      
+                      // Calculate rule value (negative for decrease, positive for increase)
+                      int ruleValue = currentSelectedRule == kCalculationRuleType[1]
+                          ? -currentSelectedRuleValue
+                          : currentSelectedRuleValue;
+                      
+                      // Update state
+                      setState(() {
+                        if (_calculationRules.length <= index) {
+                          // Extend lists if needed
+                          while (_calculationRules.length <= index) {
+                            _calculationRules.add(0);
+                            _calculationDeps.add(0);
+                          }
+                        }
+                        _calculationRules[index] = ruleValue;
+                        _calculationDeps[index] = currentSelectedScannableField;
+                        calculatedFieldValues[index] = {
+                          'rule': currentSelectedRule,
+                          'ruleValue': currentSelectedRuleValue,
+                          'dependentColumn': currentSelectedScannableField,
+                        };
+                      });
+                      Navigator.of(context).pop();
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green,
+                      foregroundColor: Colors.white,
+                    ),
+                    child: Text('Save'),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+```
+
+#### 2.3 Initialize Calculation Lists in `_addColumn` Method
+**Location**: Lines 594-606, update the method
+
+**Find this section:**
+```dart
+  void _addColumn() {
+    setState(() {
+      TextEditingController newController = TextEditingController();
+      _columnControllers.add(newController);
+      _isColumnScan.add(false);
+      _isColumnUnique.add(false);
+      _columnTypes.add('Text');
+      _columnValues.add([]);
+      FocusNode newFocusNode = FocusNode();
+      _columnFocusNodes.add(newFocusNode);
+      newFocusNode.requestFocus();
+    });
+  }
+```
+
+**Add after `_columnValues.add([]);`:**
+```dart
+      _calculationRules.add(0);
+      _calculationDeps.add(0);
+```
+
+---
+
+## 3. Update Sheet Creation/Editing Logic
+
+### File: `lib/screen/pro/add_or_edit_inventory_sheet.dart`
+
+#### 3.1 Update `_makingEntryOfSheetInTheDatabaseWithColumns` - Insert Section
+**Location**: Lines 687-695, update `InventorySheetColumn` creation
+
+**Find this section:**
+```dart
+        InventorySheetColumn column = InventorySheetColumn(
+          id: i.toString(),
+          columnName: _columnControllers[i].text.trim(),
+          columnType: _columnTypes[i],
+          isScannable: _isColumnScan[i],
+          isUnique: _isColumnUnique[i],
+        );
+```
+
+**REPLACE with:**
+```dart
+        InventorySheetColumn column = InventorySheetColumn(
+          id: i.toString(),
+          columnName: _columnControllers[i].text.trim(),
+          columnType: _columnTypes[i],
+          isScannable: _isColumnScan[i],
+          isUnique: _isColumnUnique[i],
+          calculationRule: _calculationRules.length > i ? _calculationRules[i] : 0,
+          calculationDepColumn: _calculationDeps.length > i ? _calculationDeps[i] : 0,
+          calculationFrequencyColumn: 0,
+        );
+```
+
+#### 3.2 Update `_makingEntryOfSheetInTheDatabaseWithColumns` - Update Section
+**Location**: Lines 738-745, update `InventorySheetColumn` creation for updates
+
+**Find this section:**
+```dart
+          InventorySheetColumn updatedColumn = InventorySheetColumn(
+            id: fetchedColumns[i].id,
+            columnName: _columnControllers[i].text.trim(),
+            columnType: _columnTypes[i],
+            isScannable: _isColumnScan[i],
+            isUnique: _isColumnUnique[i],
+          );
+```
+
+**REPLACE with:**
+```dart
+          InventorySheetColumn updatedColumn = InventorySheetColumn(
+            id: fetchedColumns[i].id,
+            columnName: _columnControllers[i].text.trim(),
+            columnType: _columnTypes[i],
+            isScannable: _isColumnScan[i],
+            isUnique: _isColumnUnique[i],
+            calculationRule: _calculationRules.length > i ? _calculationRules[i] : fetchedColumns[i].calculationRule,
+            calculationDepColumn: _calculationDeps.length > i ? _calculationDeps[i] : fetchedColumns[i].calculationDepColumn,
+            calculationFrequencyColumn: fetchedColumns[i].calculationFrequencyColumn,
+          );
+```
+
+#### 3.3 Update `_makingEntryOfSheetInTheDatabaseWithColumns` - Add Section
+**Location**: Lines 798-805, update `InventorySheetColumn` creation for new columns
+
+**Find this section:**
+```dart
+          InventorySheetColumn addedColumn = InventorySheetColumn(
+            id: '',
+            columnName: _columnControllers[i].text.trim(),
+            columnType: _columnTypes[i],
+            isScannable: _isColumnScan[i],
+            isUnique: _isColumnUnique[i],
+          );
+```
+
+**REPLACE with:**
+```dart
+          InventorySheetColumn addedColumn = InventorySheetColumn(
+            id: '',
+            columnName: _columnControllers[i].text.trim(),
+            columnType: _columnTypes[i],
+            isScannable: _isColumnScan[i],
+            isUnique: _isColumnUnique[i],
+            calculationRule: _calculationRules.length > i ? _calculationRules[i] : 0,
+            calculationDepColumn: _calculationDeps.length > i ? _calculationDeps[i] : 0,
+            calculationFrequencyColumn: 0,
+          );
+```
+
+---
+
+## 4. Add Function to Check for Calculated Field
+
+This was already added in section 1.5. The method `hasCalculatedField` is now available in `TableInventorySheetsColumns`.
+
+---
+
+## 5. Create Mode Selection Modal
+
+### File: `lib/common/common_methods.dart`
+
+#### 5.1 Add Mode Selection Dialog Function
+**Location**: Add after the `scanBarcode` function (around line 2011)
+
+```dart
+/// BOC: showCalculatedFieldModeDialog
+/// PURPOSE: To show dialog for selecting mode (Normal Data Entry or Only Barcode Scanning)
+/// BY: [Your Name] ON [Date]
+/// Returns: 'normal' or 'scanning' or null if cancelled
+Future<String?> showCalculatedFieldModeDialog(
+  BuildContext context,
+  String calculatedFieldName,
+  int ruleValue,
+  bool isSheetEmpty,
+) async {
+  return await showDialog<String>(
+    context: context,
+    barrierDismissible: false,
+    builder: (BuildContext context) {
+      return AlertDialog(
+        title: Text(
+          'Select Entry Mode',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Colors.green,
+          ),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'This sheet has a Calculated Field. Choose how you want to open it:',
+              style: TextStyle(fontSize: 14),
+            ),
+            SizedBox(height: 20),
+            // Normal Data Entry Button
+            ElevatedButton.icon(
+              onPressed: () {
+                Navigator.of(context).pop('normal');
+              },
+              icon: Icon(Icons.edit),
+              label: Text('Normal Data Entry'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green,
+                foregroundColor: Colors.white,
+                padding: EdgeInsets.symmetric(vertical: 16),
+              ),
+            ),
+            SizedBox(height: 8),
+            Text(
+              'Use this to open the form to add data in all the fields of the sheet.',
+              style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+              textAlign: TextAlign.center,
+            ),
+            SizedBox(height: 20),
+            // Only Barcode Scanning Button
+            ElevatedButton.icon(
+              onPressed: isSheetEmpty
+                  ? null
+                  : () {
+                      Navigator.of(context).pop('scanning');
+                    },
+              icon: Icon(Icons.qr_code_scanner),
+              label: Text('Only Barcode Scanning'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: isSheetEmpty ? Colors.grey : Colors.blue,
+                foregroundColor: Colors.white,
+                padding: EdgeInsets.symmetric(vertical: 16),
+              ),
+            ),
+            SizedBox(height: 8),
+            Text(
+              'Use this to update the "$calculatedFieldName" column by "$ruleValue" on every scan. Only already existing barcodes can be scanned here.',
+              style: TextStyle(
+                fontSize: 12,
+                color: isSheetEmpty ? Colors.grey[400] : Colors.grey[600],
+              ),
+              textAlign: TextAlign.center,
+            ),
+            if (isSheetEmpty) ...[
+              SizedBox(height: 8),
+              Text(
+                'This option is disabled because the sheet is empty.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.orange,
+                  fontStyle: FontStyle.italic,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop(null);
+            },
+            child: Text('Cancel'),
+          ),
+        ],
+      );
+    },
+  );
+}
+```
+
+---
+
+## 6. Integrate Mode Selection in Sheet Opening
+
+### File: `lib/screen/pro/inventory_sheets_grid.dart`
+
+#### 6.1 Update `_onClick` Method
+**Location**: Lines 194-205, replace the entire method
+
+**OLD CODE:**
+```dart
+  void _onClick(BuildContext context, String id, String sheetName, {bool isPreview = false}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => InventoryDataEntrySheet(
+          sheetName: sheetName,
+          sheetId: int.parse(id),
+          isPreview: isPreview,
+        ),
+      ),
+    );
+  }
+```
+
+**NEW CODE:**
+```dart
+  void _onClick(BuildContext context, String id, String sheetName, {bool isPreview = false}) async {
+    // Check if sheet has calculated field
+    DatabaseHelper databaseHelper = DatabaseHelper();
+    Database? db = await databaseHelper.database;
+    if (db != null) {
+      bool hasCalculated = await TableInventorySheetsColumns.hasCalculatedField(db, id);
+      
+      if (hasCalculated && !isPreview) {
+        // Get calculated field info
+        Map<String, dynamic>? calcInfo = await TableInventorySheetsColumns.getCalculatedFieldInfo(db, id);
+        
+        if (calcInfo != null) {
+          String calcFieldName = calcInfo[TableInventorySheetsColumns.column_name] ?? 'Calculated Field';
+          int ruleValue = (calcInfo[TableInventorySheetsColumns.calculation_rule] ?? 0).abs();
+          
+          // Check if sheet is empty
+          List<List<String>> data = await DynamicInventoryTables.getAllRecords(db, id);
+          bool isSheetEmpty = data.isEmpty;
+          
+          // Show mode selection dialog
+          String? selectedMode = await showCalculatedFieldModeDialog(
+            context,
+            calcFieldName,
+            ruleValue,
+            isSheetEmpty,
+          );
+          
+          if (selectedMode == null) {
+            // User cancelled
+            return;
+          }
+		  
+          
+          // Navigate with selected mode
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => InventoryDataEntrySheet(
+                sheetName: sheetName,
+                sheetId: int.parse(id),
+                isPreview: isPreview,
+                isScanningEntry: selectedMode == 'scanning',
+              ),
+            ),
+          );
+          return;
+        }
+      }
+    }
+    
+    // Default navigation (no calculated field or preview mode)
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => InventoryDataEntrySheet(
+          sheetName: sheetName,
+          sheetId: int.parse(id),
+          isPreview: isPreview,
+          isScanningEntry: false,
+        ),
+      ),
+    );
+  }
+```
+
+**Add imports at top of file:**
+```dart
+import 'package:barcodetosheet/database/database_helper.dart';
+import 'package:barcodetosheet/database/dynamic_inventory_tables.dart';
+import 'package:barcodetosheet/database/table_inventory_sheets_columns.dart';
+import 'package:barcodetosheet/common/common_methods.dart';
+import 'package:sqflite/sqflite.dart';
+```
+
+---
+
+## 7. Update Data Entry Sheet for Scanning Mode
+
+### File: `lib/screen/pro/data_entry_sheet.dart`
+
+#### 7.1 Add `isScanningEntry` Parameter
+**Location**: Lines 21-31, update the class definition
+
+**OLD CODE:**
+```dart
+class InventoryDataEntrySheet extends StatefulWidget {
+  final int sheetId;
+  final String sheetName;
+  final bool isPreview;
+
+  const InventoryDataEntrySheet({
+    Key? key,
+    required this.sheetId,
+    required this.sheetName,
+    required this.isPreview,
+  }) : super(key: key);
+```
+
+**NEW CODE:**
+```dart
+class InventoryDataEntrySheet extends StatefulWidget {
+  final int sheetId;
+  final String sheetName;
+  final bool isPreview;
+  final bool isScanningEntry;
+
+  const InventoryDataEntrySheet({
+    Key? key,
+    required this.sheetId,
+    required this.sheetName,
+    required this.isPreview,
+    this.isScanningEntry = false,
+  }) : super(key: key);
+```
+
+#### 7.2 Add State Variables for Calculated Field
+**Location**: In `_InventoryDataEntrySheetState` class, after line 57, add:
+
+```dart
+  int? calculatedFieldIndex;
+  int? calculatedFieldDepColumnIndex;
+  int calculatedFieldRule = 0;
+  String? calculatedFieldColumnId;
+  bool _isScanningMode = false;
+```
+
+#### 7.3 Initialize Scanning Mode in `initState`
+**Location**: Lines 60-68, update `initState`
+
+**Add after line 66:**
+```dart
+    _isScanningMode = widget.isScanningEntry;
+```
+
+#### 7.4 Update `getData()` to Identify Calculated Field
+**Location**: Lines 87-169, in the `getData()` method, add after fetching columns (around line 94)
+
+**Add after line 94 (after fetching columns):**
+```dart
+      // Identify calculated field
+      for (int i = 0; i < columns.length; i++) {
+        if (columns[i].calculationRule != 0) {
+          calculatedFieldIndex = i;
+          calculatedFieldColumnId = columns[i].id;
+          calculatedFieldRule = columns[i].calculationRule;
+          // Find dependent column index
+          String depColumnId = columns[i].calculationDepColumn.toString();
+          for (int j = 0; j < columns.length; j++) {
+            if (columns[j].id == depColumnId) {
+              calculatedFieldDepColumnIndex = j;
+              break;
+            }
+          }
+          break; // Only one calculated field allowed
+        }
+      }
+```
+
+#### 7.5 Update Form Widget to Handle Scanning Mode
+**Location**: Lines 206-217, update the `CustomFormWidget` usage
+
+**OLD CODE:**
+```dart
+                  if (!_isPreview)
+                    CustomFormWidget(
+                        formKey: _formKey,
+                        fetchedColumns: fetchedColumns,
+                        columnControllers: _columnControllers,
+                        focusNodes: _columnFocusNodes,
+                        selectedField: selectedField,
+                        setSelectedField: (index) {
+                          selectedField = index;
+                        },
+                        columnValues: columnValues,
+                        validateFormField: validateFormField),
+```
+
+**NEW CODE:**
+```dart
+                  if (!_isPreview)
+                    CustomFormWidget(
+                        formKey: _formKey,
+                        fetchedColumns: fetchedColumns,
+                        columnControllers: _columnControllers,
+                        focusNodes: _columnFocusNodes,
+                        selectedField: selectedField,
+                        setSelectedField: (index) {
+                          selectedField = index;
+                        },
+                        columnValues: columnValues,
+                        validateFormField: validateFormField,
+                        isScanningMode: _isScanningMode,
+                        calculatedFieldIndex: calculatedFieldIndex,
+                        calculatedFieldDepColumnIndex: calculatedFieldDepColumnIndex,
+                        onBarcodeScanned: _isScanningMode ? _handleBarcodeScan : null,
+                        calculatedFieldRule: calculatedFieldRule,
+                        sheetId: widget.sheetId.toString(),
+                        db: db),
+```
+
+#### 7.6 Add Barcode Scan Handler Method
+**Location**: Add new method after `_onAddData()` method (around line 470)
+
+```dart
+  /// BOC: Handle barcode scan in scanning mode
+  /// PURPOSE: To update calculated field when barcode is scanned
+  /// BY: [Your Name] ON [Date]
+  Future<void> _handleBarcodeScan(String barcodeValue) async {
+    if (calculatedFieldIndex == null || calculatedFieldDepColumnIndex == null) {
+      return;
+    }
+
+    try {
+      // Check if barcode exists in sheet
+      List<List<String>> allData = await DynamicInventoryTables.getAllRecords(
+          db, widget.sheetId.toString());
+      
+      List<String> formIds = [];
+      allData.forEach((row) {
+        formIds.add(row.first);
+        row.removeAt(0);
+      });
+
+      // Find row with matching barcode in dependent column
+      int? foundRowIndex;
+      String? foundFormId;
+      
+      for (int i = 0; i < allData.length; i++) {
+        if (allData[i].length > calculatedFieldDepColumnIndex! &&
+            allData[i][calculatedFieldDepColumnIndex!] == barcodeValue) {
+          foundRowIndex = i;
+          foundFormId = formIds[i];
+          break;
+        }
+      }
+
+      if (foundRowIndex == null || foundFormId == null) {
+        // Barcode not found
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Barcode not found. Only existing barcodes can be scanned here.'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        // Clear the barcode field
+        _columnControllers[calculatedFieldDepColumnIndex!].clear();
+        return;
+      }
+
+      // Get current calculated field value
+      String currentValueStr = allData[foundRowIndex][calculatedFieldIndex!];
+      int currentValue = 0;
+      try {
+        currentValue = int.parse(currentValueStr);
+      } catch (e) {
+        currentValue = 0;
+      }
+
+      // Calculate new value
+      int newValue = currentValue + calculatedFieldRule;
+
+      // Update the calculated field in database
+      List<FieldIds> fieldIdsList = [];
+      fieldIdsList.add(FieldIds(
+        widget.sheetId.toString(),
+        int.parse(calculatedFieldColumnId!),
+        newValue.toString(),
+      ));
+      
+      // Note: FieldIds constructor is: FieldIds(String sheetId, int columnId, String fieldValue)
+
+      await DynamicInventoryTables.updateAllFormData(db, fieldIdsList, foundFormId);
+
+      // Update calculation frequency
+      await _incrementCalculationFrequency();
+
+      // Refresh data
+      final data = await DynamicInventoryTables.getAllRecords(
+          db, widget.sheetId.toString());
+      formIds.clear();
+      data.forEach((element) {
+        formIds.add(element.first);
+        element.removeAt(0);
+      });
+
+      if (mounted) {
+        setState(() {
+          dataEntries = data;
+          this.formIds = formIds;
+        });
+
+        // Show success message
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Updated "$calculatedFieldName" from $currentValue to $newValue'),
+            backgroundColor: Colors.green,
+            duration: Duration(seconds: 2),
+          ),
+        );
+
+        // Clear the barcode field
+        _columnControllers[calculatedFieldDepColumnIndex!].clear();
+      }
+    } catch (e, stackTrace) {
+      print('Error handling barcode scan: $e');
+      await Sentry.captureException(e, stackTrace: stackTrace);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error updating calculated field. Please try again.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  /// BOC: Increment calculation frequency
+  /// PURPOSE: To track usage for subscription
+  /// BY: [Your Name] ON [Date]
+  Future<void> _incrementCalculationFrequency() async {
+    if (calculatedFieldColumnId == null) return;
+    
+    try {
+      await db.rawUpdate(
+        'UPDATE ${TableInventorySheetsColumns.tableName} SET ${TableInventorySheetsColumns.calculation_frequency_column} = ${TableInventorySheetsColumns.calculation_frequency_column} + 1 WHERE ${TableInventorySheetsColumns._id} = ?',
+        [calculatedFieldColumnId],
+      );
+    } catch (e) {
+      print('Error incrementing calculation frequency: $e');
+    }
+  }
+
+  // Helper to get calculated field name
+  String get calculatedFieldName {
+    if (calculatedFieldIndex != null && calculatedFieldIndex! < fetchedColumns.length) {
+      return fetchedColumns[calculatedFieldIndex!].columnName;
+    }
+    return 'Calculated Field';
+  }
+```
+
+**Add import at top:**
+```dart
+import 'package:barcodetosheet/database/table_inventory_sheets_columns.dart';
+```
+
+---
+
+## 8. Handle Calculated Field in Normal Mode
+
+### File: `lib/screen/common/custom_form.dart`
+
+#### 8.1 Add Parameters to CustomFormWidget
+**Location**: Lines 17-36, update the class definition
+
+**Add these new parameters:**
+```dart
+  final bool isScanningMode;
+  final int? calculatedFieldIndex;
+  final int? calculatedFieldDepColumnIndex;
+  final Function(String)? onBarcodeScanned;
+  final int calculatedFieldRule;
+  final String? sheetId;
+  final Database? db;
+```
+
+**Update constructor:**
+```dart
+  CustomFormWidget({
+    required this.formKey,
+    required this.fetchedColumns,
+    required this.columnControllers,
+    required this.focusNodes,
+    required this.selectedField,
+    required this.setSelectedField,
+    required this.columnValues,
+    required this.validateFormField,
+    this.isScanningMode = false,
+    this.calculatedFieldIndex,
+    this.calculatedFieldDepColumnIndex,
+    this.onBarcodeScanned,
+    this.calculatedFieldRule = 0,
+    this.sheetId,
+    this.db,
+  });
+```
+
+#### 8.2 Update `_buildFormField` to Handle Calculated Field
+**Location**: Lines 95-135, add case for 'Calculated'
+
+**Add before `default:` case (around line 132):**
+```dart
+      case 'Calculated':
+        return _buildCalculatedFormField(index, context);
+```
+
+#### 8.3 Add Method to Build Calculated Field
+**Location**: Add after `_buildRadioGroupFormField` method (after line 355)
+
+```dart
+  Widget _buildCalculatedFormField(int index, BuildContext context) {
+    // In scanning mode, hide calculated field
+    if (widget.isScanningMode) {
+      return SizedBox.shrink();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextFormField(
+          controller: widget.columnControllers[index],
+          focusNode: widget.focusNodes[index],
+          decoration: InputDecoration(
+            hintText: 'Enter ${widget.fetchedColumns[index]!.columnName}',
+            border: OutlineInputBorder(),
+            contentPadding: EdgeInsets.all(12),
+          ),
+          keyboardType: TextInputType.number,
+          inputFormatters: [
+            FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,15}'))
+          ],
+          style: TextStyle(fontSize: 14),
+          validator: (value) {
+            return widget.validateFormField(value!, index);
+          },
+        ),
+        SizedBox(height: 4),
+        Text(
+          'Calculated Field. Set initial value. Calculations will happen on this value.',
+          style: TextStyle(
+            fontSize: 12,
+            color: Colors.grey[600],
+            fontStyle: FontStyle.italic,
+          ),
+        ),
+      ],
+    );
+  }
+```
+
+#### 8.4 Update `_buildTextFormField` for Scanning Mode
+**Location**: Lines 137-183, update the `onTap` handler
+
+**Find the `onTap` section (lines 151-163):**
+```dart
+      onTap: widget.fetchedColumns[index]!.isScannable
+          ? () async {
+        if(widget.columnControllers[index].text.isEmpty) {
+          String result = await scanBarcode(context);
+          if (result.isNotEmpty) {
+            widget.columnControllers[index].text = result;
+            FocusScope.of(context).nextFocus();
+          }
+        }
+      }
+          : () {
+        widget.setSelectedField(index);
+      },
+```
+
+**REPLACE with:**
+```dart
+      onTap: widget.fetchedColumns[index]!.isScannable
+          ? () async {
+        if(widget.columnControllers[index].text.isEmpty) {
+          String result = await scanBarcode(context);
+          if (result.isNotEmpty) {
+            widget.columnControllers[index].text = result;
+            
+            // If in scanning mode and this is the dependent column, trigger auto-save
+            if (widget.isScanningMode && 
+                widget.calculatedFieldDepColumnIndex != null &&
+                index == widget.calculatedFieldDepColumnIndex &&
+                widget.onBarcodeScanned != null) {
+              widget.onBarcodeScanned!(result);
+            } else {
+              FocusScope.of(context).nextFocus();
+            }
+          }
+        }
+      }
+          : () {
+        widget.setSelectedField(index);
+      },
+```
+
+#### 8.5 Update Form to Show Only Dependent Field in Scanning Mode
+**Location**: Lines 57-85, update the form generation
+
+**Find the `List.generate` section (lines 58-84):**
+```dart
+                  children: List.generate(
+                    widget.fetchedColumns.length,
+                        (index) => Padding(
+```
+
+**REPLACE with:**
+```dart
+                  children: List.generate(
+                    widget.fetchedColumns.length,
+                        (index) {
+                      // In scanning mode, only show dependent column
+                      if (widget.isScanningMode) {
+                        if (widget.calculatedFieldDepColumnIndex != null &&
+                            index != widget.calculatedFieldDepColumnIndex) {
+                          return SizedBox.shrink();
+                        }
+                      }
+                      return Padding(
+```
+
+**Close the return statement properly:**
+```dart
+                        ),
+                      ),
+                    );
+                  },
+                  ),
+```
+
+---
+
+## 9. Add Edit Restrictions
+
+### File: `lib/screen/pro/add_or_edit_inventory_sheet.dart`
+
+#### 9.1 Prevent Type Change of Dependent Column
+**Location**: Lines 446-491, update the `onChanged` handler in dropdown
+
+**Find the `onChanged` section (around line 446):**
+```dart
+                                    onChanged: (value) async {
+                                      if (value != null && value.toString() == kInventoryColumnTypes[4] ||
+                                          value.toString() == kInventoryColumnTypes[5]) {
+                                        // Show a dialog to enter the value for the radio button or dropdown
+                                        await showColumnValuesDialog(context, index);
+                                      }
+                                      // Calculated column setup
+                                      if (value.toString() ==
+                                          kInventoryColumnTypes[16]) {
+```
+
+**REPLACE with:**
+```dart
+                                    onChanged: (value) async {
+                                      if (value == null) return;
+                                      
+                                      // Check if this column is a dependency
+                                      bool isDependency = _calculationDeps.contains(index);
+                                      if (isDependency && value.toString() != _columnTypes[index]) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(
+                                            content: Text('Cannot change type of column on which Calculated Field depends.'),
+                                            backgroundColor: Colors.red,
+                                          ),
+                                        );
+                                        return;
+                                      }
+                                      
+                                      // Check if changing calculated field type
+                                      if (_columnTypes[index] == kInventoryColumnTypes[16] &&
+                                          value.toString() != kInventoryColumnTypes[16]) {
+                                        bool? confirm = await showDialog<bool>(
+                                          context: context,
+                                          builder: (context) => AlertDialog(
+                                            title: Text('Warning'),
+                                            content: Text('WARNING: Changing Calculated Field Type might result in data loss'),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () => Navigator.pop(context, false),
+                                                child: Text('Cancel'),
+                                              ),
+                                              TextButton(
+                                                onPressed: () => Navigator.pop(context, true),
+                                                child: Text('Continue'),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                        if (confirm != true) {
+                                          return;
+                                        }
+                                      }
+                                      
+                                      if (value.toString() == kInventoryColumnTypes[4] ||
+                                          value.toString() == kInventoryColumnTypes[5]) {
+                                        // Show a dialog to enter the value for the radio button or dropdown
+                                        await showColumnValuesDialog(context, index);
+                                      }
+                                      // Calculated column setup
+                                      if (value.toString() ==
+                                          kInventoryColumnTypes[16]) {
+```
+
+#### 9.2 Disable Checkboxes for Dependent Column
+**Location**: Lines 368-395, update checkbox widgets
+
+**Find the scannable checkbox (around line 368):**
+```dart
+                                    : Checkbox(
+                                        value: _isColumnScan[index],
+                                        activeColor: Colors.green,
+                                        onChanged: (value) async {
+```
+
+**REPLACE with:**
+```dart
+                                    : Checkbox(
+                                        value: _isColumnScan[index],
+                                        activeColor: Colors.green,
+                                        onChanged: _calculationDeps.contains(index)
+                                            ? null
+                                            : (value) async {
+```
+
+**Find the unique checkbox (around line 384):**
+```dart
+                                    : Checkbox(
+                                        value: _isColumnUnique[index],
+                                        activeColor: Colors.green,
+                                        onChanged: (value) async {
+```
+
+**REPLACE with:**
+```dart
+                                    : Checkbox(
+                                        value: _isColumnUnique[index],
+                                        activeColor: Colors.green,
+                                        onChanged: _calculationDeps.contains(index)
+                                            ? null
+                                            : (value) async {
+```
+
+#### 9.3 Prevent Deletion of Dependent Column
+**Location**: Lines 615-658, update `_onRemove` method
+
+**Find the confirmation dialog section (around line 629):**
+```dart
+      bool? result = await showConfirmationDialog(context, 'Do you really want to remove this column and its data?');
+```
+
+**REPLACE with:**
+```dart
+      // Check if this column is a dependency
+      if (_calculationDeps.contains(index)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Cannot delete column on which Calculated Field depends.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+      
+      bool? result = await showConfirmationDialog(context, 'Do you really want to remove this column and its data?');
+```
+
+#### 9.4 Clean Up Calculation Data When Column is Removed
+**Location**: In `_onRemove` method, after removing from lists (around line 644)
+
+**Add after removing from lists:**
+```dart
+          // Clean up calculation data if this was a calculated field
+          if (_calculationRules.length > index && _calculationRules[index] != 0) {
+            _calculationRules[index] = 0;
+            _calculationDeps[index] = 0;
+          }
+          // Remove from calculation lists if needed
+          if (_calculationRules.length > index) {
+            _calculationRules.removeAt(index);
+          }
+          if (_calculationDeps.length > index) {
+            _calculationDeps.removeAt(index);
+          }
+```
+
+---
+
+## Additional Notes
+
+1. **Import Statements**: Make sure to add all necessary imports at the top of each file:
+   - `import 'package:sqflite/sqflite.dart';` where needed
+   - `import 'package:barcodetosheet/database/table_inventory_sheets_columns.dart';`
+   - `import 'package:barcodetosheet/database/dynamic_inventory_tables.dart';`
+   - `import 'package:barcodetosheet/common/common_methods.dart';`
+
+2. **FieldIds Class**: Make sure the `FieldIds` class is available in `dynamic_inventory_tables.dart` or import it from the correct location.
+
+3. **Testing**: After implementing, test:
+   - Creating a sheet with calculated field
+   - Editing a sheet with calculated field
+   - Opening sheet in normal mode
+   - Opening sheet in scanning mode
+   - Scanning existing barcode
+   - Scanning non-existent barcode
+   - Trying to edit dependent column
+   - Trying to delete dependent column
+
+4. **Error Handling**: Add proper error handling and user feedback throughout the implementation.
+
+---
+
+## Summary of Files Modified
+
+1. `lib/database/table_inventory_sheets_columns.dart` - Database model updates
+2. `lib/screen/pro/add_or_edit_inventory_sheet.dart` - Dialog completion and restrictions
+3. `lib/screen/pro/inventory_sheets_grid.dart` - Mode selection integration
+4. `lib/screen/pro/data_entry_sheet.dart` - Scanning mode support
+5. `lib/screen/common/custom_form.dart` - Form updates for calculated field
+6. `lib/common/common_methods.dart` - Mode selection dialog
+
+---
+
+**End of Implementation Guide**
+

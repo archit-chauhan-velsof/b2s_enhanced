@@ -1,0 +1,488 @@
+{
+	"template": [
+		{
+		"template_id": "1",
+		"name": "Inventory Management",
+		"is_paid": "true",
+		"fake_google_play_purchase_sku": "fake_template_1",
+		"real_google_play_purchase_sku": "template_1_sku",
+		"price": "US $8",
+		"discount_price": "US $4",
+		"images": [{
+			"src": "http:\/\/www.acumenfl.com\/wp-content\/uploads\/inventory-software-boxes-500x383.jpg"
+		}],
+		"template_column": [{
+			"column_name": "UPC/EAN",
+			"column_types": "Number",
+			"column_values": []
+		},
+			{
+				"column_name": "Item Name",
+				"column_types": "Text",
+				"column_values": []
+			},
+			{
+				"column_name": "Vendor",
+				"column_types": "Dropdown",
+				"column_values": [{
+					"value": "Sam"
+				}, {
+					"value": "Johnny"
+				}, {
+					"value": "Samantha"
+				}, {
+					"value": "Natalie"
+				}, {
+					"value": "Jeremy"
+				}, {
+					"value": "Tony"
+				}]
+			},
+			{
+				"column_name": "Manufacturers",
+				"column_types": "Dropdown",
+				"column_values": [{
+					"value": "Nokia"
+				}, {
+					"value": "Samsung"
+				}, {
+					"value": "Motorola"
+				}, {
+					"value": "ZTE"
+				}, {
+					"value": "Xiaomi"
+				}, {
+					"value": "Gionee"
+				}]
+			},
+			{
+				"column_name": "Quantity",
+				"column_types": "Number",
+				"column_values": []
+			},
+			{
+				"column_name": "Unit Price",
+				"column_types": "Text",
+				"column_values": []
+			},
+			{
+				"column_name": "Bin Location",
+				"column_types": "Text",
+				"column_values": []
+			},
+			{
+				"column_name": "Comments",
+				"column_types": "Text",
+				"column_values": []
+			}
+		]
+	},
+		{
+		"template_id": "2",
+		"name": "BlindCafe Volunteer Attendance",
+		"is_paid": "false",
+		"fake_google_play_purchase_sku": "template_id_fake_2",
+		"real_google_play_purchase_sku": "template_id_2",
+		"price": "US $0.00",
+		"discount_price": "US $0.00",
+		"images": [{
+			"src": "https:\/\/cdn.pixabay.com\/photo\/2015\/02\/27\/16\/55\/volunteer-652383_960_720.jpg"
+		}],
+		"template_column": [{
+			"column_name": "Job/Task/Activity",
+			"column_types": "Dropdown",
+			"column_values": [{
+				"value": "Assistant Marketing Volunteer Lead"
+			}, {
+				"value": "Marketing Volunteers"
+			},{
+				"value": "Assistant Event Coordinator Lead"
+			}, {
+				"value": "Sponsorship Volunteers"
+			},{
+				"value": "Sousa Chef Lead Volunteer"
+			}, {
+				"value": "Kitchen Helper Volunteers"
+			},{
+				"value": "Food Donation Volunteers"
+			}, {
+				"value": "Lobby Lead Volunteer"
+			},{
+				"value": "Box Office Volunteers"
+			}, {
+				"value": "Sales Table Volunteer"
+			},{
+				"value": "Auction Volunteer"
+			}, {
+				"value": "Wine Bar Volunteers"
+			},{
+				"value": "Seating Helper Volunteers"
+			}, {
+				"value": "Set up & Break Down Volunteers"
+			}]
+		},
+			{
+				"column_name": "Volunteer Name",
+				"column_types": "Text",
+				"column_values": []
+			},
+			{
+				"column_name": "Phone",
+				"column_types": "Number",
+				"column_values": []
+			},
+			{
+				"column_name": "Email Address",
+				"column_types": "Text",
+				"column_values": []
+			},
+			{
+				"column_name": "Date",
+				"column_types": "Text",
+				"column_values": []
+			},
+			{
+				"column_name": "Time",
+				"column_types": "Text",
+				"column_values": []
+			},
+			{
+				"column_name": "Paid",
+				"column_types": "Radio Buttons",
+				"column_values": [{
+					"value": "Yes"
+				}, {
+					"value": "No"
+				}]
+			},
+			{
+				"column_name": "Amount",
+				"column_types": "Text",
+				"column_values": []
+			},
+			{
+				"column_name": "Comment",
+				"column_types": "Text",
+				"column_values": []
+			}
+		]
+	},
+		{
+		"template_id": "3",
+		"name": "Tools Management",
+		"is_paid": "true",
+		"fake_google_play_purchase_sku": "tools_management_higher_price",
+		"real_google_play_purchase_sku": "tools_management_original_price",
+		"price": "US $7.99",
+		"discount_price": "US $3.99",
+		"images": [{
+			"src": "http:\/\/www.scripting4v5.com\/wp-content\/uploads\/2012\/04\/tools-and-resources.jpg"
+		}, {
+			"src": "http:\/\/www.uidownload.com\/files\/1014\/146\/461\/creative-music-instruments-background-vector-graphics.jpg"
+		}],
+		"template_column": [{
+			"column_name": "ToolID",
+			"column_types": "Number",
+			"column_values": []
+		},
+			{
+				"column_name": "Tool Name",
+				"column_types": "Text",
+				"column_values": []
+			},
+			{
+				"column_name": "Location",
+				"column_types": "Dropdown",
+				"column_values": [{
+					"value": "New York"
+				}, {
+					"value": "London"
+				}, {
+					"value": "Moscow"
+				}]
+			},
+			{
+				"column_name": "Assigned To",
+				"column_types": "Text",
+				"column_values": []
+			},
+			{
+				"column_name": "Assigned Time",
+				"column_types": "Text",
+				"column_values": []
+			},
+			{
+				"column_name": "Condition",
+				"column_types": "Dropdown",
+				"column_values": [{
+					"value": "New"
+				}, {
+					"value": "As new"
+				}, {
+					"value": "Fine"
+				},{
+					"value": "Very Good"
+				}, {
+					"value": "Good"
+				}, {
+					"value": "Fair"
+				}, {
+					"value": "Poor"
+				}]
+			},
+			{
+				"column_name": "Comments",
+				"column_types": "Text",
+				"column_values": []
+			}
+		]
+	},
+		{
+		"template_id": "4",
+		"name": "Books Management",
+		"is_paid": "true",
+		"fake_google_play_purchase_sku": "books_management_higher_price",
+		"real_google_play_purchase_sku": "books_management_original_price",
+		"price": "US $7.99",
+		"discount_price": "US $3.99",
+		"images": [{
+			"src": "https:\/\/smallbiztrends.com\/wp-content\/uploads\/2014\/01\/Management-BooksEdit.jpg"
+		}],
+		"template_column": [{
+			"column_name": "ISBN",
+			"column_types": "Number",
+			"column_values": []
+		},
+			{
+				"column_name": "Book Title",
+				"column_types": "Text",
+				"column_values": []
+			},
+			{
+				"column_name": "Shelf-location",
+				"column_types": "Text",
+				"column_values": []
+			},
+			{
+				"column_name": "Author Name",
+				"column_types": "Text",
+				"column_values": []
+			},
+			{
+				"column_name": "Publisher Name",
+				"column_types": "Text",
+				"column_values": []
+			},
+			{
+				"column_name": "Assigned Time",
+				"column_types": "Text",
+				"column_values": []
+			},
+			{
+				"column_name": "Genre",
+				"column_types": "Dropdown",
+				"column_values": [{
+					"value": "Adventure"
+				}, {
+					"value": "Animals"
+				}, {
+					"value": "Art and design"
+				},{
+					"value": "Audiobooks"
+				}, {
+					"value": "Autobiography and memoir"
+				}, {
+					"value": "Children and teenagers"
+				},{
+					"value": "Business and finance"
+				}, {
+					"value": "Children's books: 7 and under"
+				}, {
+					"value": "Children's books: 8-12 years"
+				},{
+					"value": "Classics"
+				}, {
+					"value": "Comics and graphic novels"
+				}, {
+					"value": "Computing and the net"
+				}, {
+					"value": "Craft and hobbies"
+				},{
+					"value": "Crime fiction"
+				}, {
+					"value": "Disaster fiction"
+				}, {
+					"value": "Fairies"
+				},{
+					"value": "Fantasy"
+				}, {
+					"value": "Fiction"
+				}, {
+					"value": "Film"
+				}, {
+					"value": "Food and drink"
+				},{
+					"value": "Health, mind and body"
+				}, {
+					"value": "Historical fiction"
+				}, {
+					"value": "History"
+				},{
+					"value": "Horror"
+				}, {
+					"value": "Literary criticism"
+				}, {
+					"value": "Non-fiction"
+				}, {
+					"value": "Paranormal romance"
+				},{
+					"value": "Philosophy"
+				}, {
+					"value": "Picture books"
+				}, {
+					"value": "Poetry"
+				},{
+					"value": "Politics"
+				}, {
+					"value": "Reference and languages"
+				}, {
+					"value": "Religion"
+				}, {
+					"value": "Romance"
+				},{
+					"value": "School"
+				}, {
+					"value": "Sci-fi"
+				}, {
+					"value": "Science and nature"
+				},{
+					"value": "Science fiction"
+				}, {
+					"value": "Short stories"
+				}, {
+					"value": "Society"
+				}, {
+					"value": "Sport and leisure"
+				},{
+					"value": "Stage"
+				}, {
+					"value": "Teen books"
+				}, {
+					"value": "Thrillers"
+				}, {
+					"value": "Travel guides"
+				},{
+					"value": "Travel writing"
+				}, {
+					"value": "True crime"
+				}, {
+					"value": "TV and radio"
+				},{
+					"value": "Vampires"
+				}, {
+					"value": "War"
+				}, {
+					"value": "Witches, wizards and magic"
+				}]
+			},
+			{
+				"column_name": "Borrower Name",
+				"column_types": "Text",
+				"column_values": []
+			},
+			{
+				"column_name": "Type",
+				"column_types": "Radio Buttons",
+				"column_values": [{
+					"value": "Return"
+				}, {
+					"value": "Borrow"
+				}]
+			},
+			{
+				"column_name": "Condition",
+				"column_types": "Dropdown",
+				"column_values": [{
+					"value": "New"
+				}, {
+					"value": "As new"
+				}, {
+					"value": "Fine"
+				},{
+					"value": "Very Good"
+				}, {
+					"value": "Good"
+				}, {
+					"value": "Fair"
+				}, {
+					"value": "Poor"
+				}]
+			},
+			{
+				"column_name": "Comments",
+				"column_types": "Text",
+				"column_values": []
+			}
+		]
+	},
+		{
+			"template_id": "5",
+			"name": "Meeting Attendance",
+			"is_paid": "true",
+			"fake_google_play_purchase_sku": "meeting_attendance_higher_price",
+			"real_google_play_purchase_sku": "meeting_attendance_original_price",
+			"price": "US $8",
+			"discount_price": "US $4",
+			"images": [{
+				"src": "http:\/\/www.workboard.com\/master-team-meetings\/images\/meeting-peoples.png"
+			}],
+			"template_column": [{
+				"column_name": "Attendee Name",
+				"column_types": "Text",
+				"column_values": []
+			},
+				{
+					"column_name": "Designation",
+					"column_types": "Dropdown",
+					"column_values": [{
+						"value": "Chair Person"
+					}, {
+						"value": "Project Manager"
+					}, {
+						"value": "Senior Engineer"
+					}, {
+						"value": "Engineer"
+					}, {
+						"value": "Trainee"
+					}, {
+						"value": "Minute Taker"
+					}]
+				},
+				{
+					"column_name": "Phone Number",
+					"column_types": "Number",
+					"column_values": []
+				},
+				{
+					"column_name": "E-mail Address",
+					"column_types": "Text",
+					"column_values": []
+				},
+				{
+					"column_name": "Quantity",
+					"column_types": "Number",
+					"column_values": []
+				},
+				{
+					"column_name": "Time Of Arrival",
+					"column_types": "Text",
+					"column_values": []
+				},
+				{
+					"column_name": "Comments",
+					"column_types": "Text",
+					"column_values": []
+				}
+			]
+		}]
+}
