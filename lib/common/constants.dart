@@ -12,6 +12,11 @@ String kAppType2 = 'Pro';
 String kAppType3 = 'Enterprise';
 
 String kAppVersion = '5.6.0';
+// BOC: Version code for numeric comparison in force update
+// Increment this with each release. Used by Phase 3 security to force old apps to update.
+// BY: Claude Code on 28-12-2025
+int kAppVersionCode = 56;  // 5.6.0 = 56, 5.7.0 = 57, 6.0.0 = 60, etc.
+// EOC
 
 // Tooltip Constants
 String kRemoveAds = 'Remove ADS';

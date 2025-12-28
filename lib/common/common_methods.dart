@@ -3135,9 +3135,11 @@ showSheetAlreadyExistsDialog(BuildContext context) async {
 /// BY: Anurag Chauhan ON 08-07-2024
 /// TASK ID: 148845
 /// [context] is the context of the screen.
-showForceUpdateDialog(BuildContext context) async {
+/// [message] is an optional custom message for the dialog (added for Phase 3 security)
+showForceUpdateDialog(BuildContext context, {String? message}) async {
   await showDialog(
     context: context,
+    barrierDismissible: false, // Prevent dismissing by tapping outside
     builder: (BuildContext context) {
       return WillPopScope(
         onWillPop: () {
@@ -3169,7 +3171,7 @@ showForceUpdateDialog(BuildContext context) async {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'A new version of the app is available.',
+                message ?? 'A new version of the app is available.',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
