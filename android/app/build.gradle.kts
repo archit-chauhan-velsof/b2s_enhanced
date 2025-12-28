@@ -40,6 +40,35 @@ android {
         signingConfig = signingConfigs.getByName("config") // Get the signing config by name
     }
 
+    // BOC: Product flavors for testing Firebase security rules
+    // PURPOSE: Allows building separate apps for production and test Firebase
+    // BY: Claude Code on 28-12-2025
+    //
+    // Usage:
+    //   flutter run --flavor production (uses android/app/src/production/google-services.json)
+    //   flutter run --flavor testEnv (uses android/app/src/testEnv/google-services.json)
+    //
+    // Setup:
+    //   1. Create android/app/src/production/ and android/app/src/testEnv/
+    //   2. Put respective google-services.json in each folder
+    //   3. Build with the desired flavor
+    flavorDimensions += "environment"
+    productFlavors {
+        create("production") {
+            dimension = "environment"
+            // Uses production Firebase
+            // google-services.json from android/app/src/production/
+        }
+        create("testEnv") {
+            dimension = "environment"
+            applicationIdSuffix = ".test"
+            versionNameSuffix = "-test"
+            // Uses test Firebase
+            // google-services.json from android/app/src/testEnv/
+        }
+    }
+    // EOC
+
     buildTypes {
         release {
             // Configure the release build type if needed
