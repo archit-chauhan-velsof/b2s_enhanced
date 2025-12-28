@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 import 'package:barcodetosheet/common/common_methods.dart';
 import 'package:barcodetosheet/database/table_enterprises.dart';
+import 'package:barcodetosheet/helper/firebase_session_helper.dart';
 import 'package:barcodetosheet/helper/local_shared_preferences.dart';
 import 'package:barcodetosheet/screen/enterprise/subscription_payment.dart';
 import 'package:barcodetosheet/screen/home/home_screen.dart';
@@ -346,6 +347,16 @@ class _EnterpriseSetupState extends State<EnterpriseSetup> {
     };
 
     await dbRefUsers.child(encodedEmail).set(userMap);
+
+    // BOC: Create Firebase session for security rules (Phase 2)
+    // BY: Claude Code on 28-12-2025
+    await FirebaseSessionHelper().createSession(
+      enterpriseId: enterpriseId,
+      email: _adminEmailController.text,
+      userType: 'Admin',
+    );
+    // EOC: Create Firebase session
+
     final db = (await DatabaseHelper().database)!;
     await TableEnterprises().insertEnterpriseLogin(db, EnterpriseLogin(
       id: 1,

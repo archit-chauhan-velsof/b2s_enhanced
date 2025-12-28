@@ -8,6 +8,7 @@ import 'package:barcodetosheet/database/dynamic_tables.dart';
 import 'package:barcodetosheet/database/table_inventory_sheets.dart';
 import 'package:barcodetosheet/database/table_inventory_sheets_columns.dart';
 import 'package:barcodetosheet/database/table_sheets.dart';
+import 'package:barcodetosheet/helper/firebase_session_helper.dart';
 import 'package:barcodetosheet/helper/local_shared_preferences.dart';
 import 'package:barcodetosheet/model/enterprise/enterprise_column_values.dart';
 import 'package:barcodetosheet/provider/inventory_sheets_list_provider.dart';
@@ -2558,6 +2559,10 @@ String encodeEmail(String input) {
 }
 
 Future<void> performLogout() async {
+  // BOC: Clear Firebase session on logout (Phase 2 security)
+  // BY: Claude Code on 28-12-2025
+  await FirebaseSessionHelper().clearSession();
+  // EOC: Clear Firebase session
   LocalSharedPreference().setIsLoggedIn(false);
 }
 

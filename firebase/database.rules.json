@@ -5,11 +5,37 @@
       ".write": false
     },
 
+    "sessions": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        ".write": "auth != null && auth.uid == $uid",
+        ".validate": "newData.hasChildren(['enterprise_id', 'email'])",
+        "enterprise_id": {
+          ".validate": "newData.isString()"
+        },
+        "email": {
+          ".validate": "newData.isString() && newData.val().length <= 254"
+        },
+        "user_type": {
+          ".validate": "newData.isString() && (newData.val() == 'Admin' || newData.val() == 'Normal')"
+        },
+        "created_at": {
+          ".validate": "newData.isNumber()"
+        },
+        "expires_at": {
+          ".validate": "newData.isNumber()"
+        },
+        "last_activity": {
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+
     "enterprises": {
       ".read": true,
       ".indexOn": ["unique_enterprise_id"],
       "$enterpriseId": {
-        ".write": true,
+        ".write": "auth == null || root.child('sessions').child(auth.uid).child('enterprise_id').val() == $enterpriseId",
         ".validate": "newData.hasChildren(['enterprise_name', 'unique_enterprise_id'])",
         "enterprise_name": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
@@ -60,7 +86,7 @@
       ".read": true,
       "$enterpriseId": {
         "$userId": {
-          ".write": true,
+          ".write": "auth == null || root.child('sessions').child(auth.uid).child('enterprise_id').val() == $enterpriseId",
           ".validate": "newData.hasChildren(['email_id', 'user_name'])",
           "email_id": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 254"
@@ -99,7 +125,7 @@
     "sheets": {
       ".read": true,
       "$enterpriseId": {
-        ".write": true,
+        ".write": "auth == null || root.child('sessions').child(auth.uid).child('enterprise_id').val() == $enterpriseId",
         "$sheetId": {
           ".validate": "newData.hasChildren(['sheet_name'])",
           "sheet_name": {
@@ -128,7 +154,7 @@
       ".read": true,
       "$enterpriseId": {
         "$sheetId": {
-          ".write": true,
+          ".write": "auth == null || root.child('sessions').child(auth.uid).child('enterprise_id').val() == $enterpriseId",
           "$columnId": {
             ".validate": "newData.hasChildren(['column_name'])",
             "column_name": {
@@ -149,7 +175,7 @@
       ".read": true,
       "$enterpriseId": {
         "$sheetId": {
-          ".write": true,
+          ".write": "auth == null || root.child('sessions').child(auth.uid).child('enterprise_id').val() == $enterpriseId",
           "$rowId": {
             ".validate": true
           }
