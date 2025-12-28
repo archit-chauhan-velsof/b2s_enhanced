@@ -279,3 +279,125 @@ After applying rules, monitor:
 - Firebase Console → Database → Usage
 - Check for denied operations in logs
 - Monitor user complaints about data access
+
+---
+
+## Phase 3: Full Lockdown (Detailed Guide)
+
+### Prerequisites
+1. Phase 2 app has been released for 3-6 months
+2. Most users have updated to Phase 2 app
+3. You're ready to drop support for old app versions
+
+### Step 1: Set Force Update in Firebase
+
+Before deploying Phase 3 rules, set the minimum version in Firebase RTDB:
+
+```json
+// In Firebase Console, create /app_config node:
+{
+  "app_config": {
+    "minimum_version": "5.7.0",
+    "minimum_version_code": 57,
+    "update_message": "A critical security update is required. Please update to continue using the app.",
+    "play_store_url": "https://play.google.com/store/apps/details?id=your.package.name",
+    "app_store_url": "https://apps.apple.com/app/your-app-id"
+  }
+}
+```
+
+**IMPORTANT**: Set `minimum_version_code` to the version code of the FIRST app release that has Phase 2 (session-based auth). Any app below this version will be forced to update.
+
+### Step 2: Wait for Force Update to Propagate
+
+1. Wait 24-48 hours after setting `app_config`
+2. Monitor app store analytics for update adoption
+3. Check Firebase Analytics for version distribution
+
+### Step 3: Deploy Phase 3 Rules
+
+```bash
+cd firebase
+cp database.rules.phase3.json database.rules.json
+firebase deploy --only database
+```
+
+### Phase 3 Rules Summary
+
+| Path | Read | Write |
+|------|------|-------|
+| `/force_update` | `true` | `false` |
+| `/app_config` | `true` | `false` |
+| `/sessions/{uid}` | `auth.uid == $uid` | `auth.uid == $uid` |
+| `/enterprises` | `auth != null` | Session must match enterprise |
+| `/users` | `auth != null` | Session must match enterprise |
+| `/sheets` | `auth != null` | Session must match enterprise |
+| `/sheet_columns` | `auth != null` | Session must match enterprise |
+| `/sheet_values` | `auth != null` | Session must match enterprise |
+| `/password_reset_tokens` | `true` | `true` (Cloud Functions) |
+
+### What Happens to Old App Users
+
+1. Old app opens → checks `/app_config/minimum_version_code`
+2. If app version < minimum → Force Update dialog shown
+3. User cannot dismiss dialog → must update
+4. After update → new app has session auth → works with Phase 3 rules
+
+### Rollback Plan for Phase 3
+
+If critical issues occur, rollback to Phase 2 rules:
+
+```bash
+cd firebase
+cp database.rules.phase2.json database.rules.json
+firebase deploy --only database
+```
+
+This immediately restores backward compatibility.
+
+### Timeline Summary
+
+```
+Phase 1 (Done)     Phase 2 (Done)     Wait Period        Phase 3
+    │                   │                 │                 │
+    ▼                   ▼                 ▼                 ▼
+Validation         Session Auth      3-6 months       Full Lockdown
+Rules Only         + Backward        for users        + Force Update
+                   Compatible        to update
+```
+
+---
+
+## Quick Reference: Firebase Console Commands
+
+### Set minimum_version for Phase 3 Force Update
+
+In Firebase Console → Realtime Database → Add data:
+
+**Path**: `app_config`
+
+**Value**:
+```json
+{
+  "minimum_version": "5.7.0",
+  "minimum_version_code": 57,
+  "update_message": "A critical security update is required. Please update to continue."
+}
+```
+
+### Check Active Sessions
+
+```
+/sessions → Shows all active user sessions with enterprise_id
+```
+
+### Emergency: Disable All Security (Not Recommended)
+
+```json
+{
+  "rules": {
+    ".read": true,
+    ".write": true
+  }
+}
+```

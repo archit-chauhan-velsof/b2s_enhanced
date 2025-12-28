@@ -46,6 +46,26 @@ class _SplashScreenState extends State<SplashScreen> {
        if(!(await connectedToInternet())){
         return;
        }
+
+      // BOC: Check minimum version for Phase 3 security
+      // BY: Claude Code on 28-12-2025
+      // First check app_config for minimum_version_code (Phase 3 force update)
+      final appConfigSnapshot = await FirebaseDatabase.instance.ref('app_config').get();
+      if (appConfigSnapshot.value != null) {
+        final appConfig = Map<String, dynamic>.from(appConfigSnapshot.value as Map);
+        final minimumVersionCode = appConfig['minimum_version_code'] as int?;
+
+        if (minimumVersionCode != null && kAppVersionCode < minimumVersionCode) {
+          // App is below minimum required version - must update
+          final updateMessage = appConfig['update_message'] as String? ??
+              'A critical security update is available. Please update to continue using the app.';
+          await showForceUpdateDialog(context, message: updateMessage);
+          return; // Don't proceed to home screen
+        }
+      }
+      // EOC: Check minimum version
+
+      // Original force update check (for specific version targeting)
       Map<String, dynamic> forceUpdate;
       forceUpdate = await FirebaseDatabase.instance.ref('force_update').get().then((DataSnapshot snapshot) {
         if (snapshot.value != null) {
