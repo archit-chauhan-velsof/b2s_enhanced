@@ -1,4 +1,7 @@
 import 'package:barcodetosheet/common/common_methods.dart';
+// BOC: Fix for GitHub Issue #21 - bcrypt password hashing
+import 'package:barcodetosheet/helper/password_helper.dart';
+// EOC: Fix for GitHub Issue #21
 import 'package:shared_preferences/shared_preferences.dart';
 // BOC: Fix for GitHub Issue #29 - Secure storage for sensitive data
 // BY: Claude Code on 29-12-2025
@@ -246,9 +249,10 @@ class LocalSharedPreference {
   }
 
   // BOC: Fix for GitHub Issue #29 - Use secure storage for password hash
+  // UPDATED: Fix for GitHub Issue #21 - Use bcrypt instead of MD5
   // BY: Claude Code on 29-12-2025
   Future<void> setAdminPassword(String passwordValue) async {
-    String hashedPassword = generateMD5Hash(passwordValue);
+    String hashedPassword = PasswordHelper.hashPassword(passwordValue);
     await _secureStorage.write(key: _securePasswordKey, value: hashedPassword);
   }
 

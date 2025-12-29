@@ -3,6 +3,9 @@ import 'package:barcodetosheet/common/common_methods.dart';
 import 'package:barcodetosheet/database/table_enterprises.dart';
 import 'package:barcodetosheet/helper/firebase_session_helper.dart';
 import 'package:barcodetosheet/helper/local_shared_preferences.dart';
+// BOC: Fix for GitHub Issue #21 - bcrypt password hashing
+import 'package:barcodetosheet/helper/password_helper.dart';
+// EOC: Fix for GitHub Issue #21
 import 'package:barcodetosheet/screen/enterprise/subscription_payment.dart';
 import 'package:barcodetosheet/screen/home/home_screen.dart';
 import 'package:firebase_database/firebase_database.dart';
@@ -329,10 +332,11 @@ class _EnterpriseSetupState extends State<EnterpriseSetup> {
     final enterpriseId = await LocalSharedPreference().getFirebaseEnterpriseId();
     final encodedEmail = encodeEmail(_adminEmailController.text);
     final dbRefUsers = FirebaseDatabase.instance.ref().child('users').child(enterpriseId);
-    final hashedPassword = generateMD5Hash(_adminPasswordController.text);
+    // BOC: Fix for GitHub Issue #21 - Use bcrypt instead of MD5
+    // BY: Claude Code on 29-12-2025
+    final hashedPassword = PasswordHelper.hashPassword(_adminPasswordController.text);
+    // EOC: Fix for GitHub Issue #21
     final currentDateTime = getCurrentDateTime();
-
-    print('encodedEmail: $encodedEmail');
 
     final userMap = {
       'created_date': currentDateTime,
