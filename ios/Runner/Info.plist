@@ -39,11 +39,16 @@
 	<true/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- BOC: Fix for GitHub Issue #24 - Removed NSAllowsArbitraryLoads -->
+	<!-- PURPOSE: Enforce HTTPS for all network connections (iOS security best practice) -->
+	<!-- BY: Claude Code on 29-12-2025 -->
+	<!-- NOTE: If specific HTTP domains are needed, add NSExceptionDomains instead -->
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
-		<true/>
+		<false/>
 	</dict>
+	<!-- EOC: Fix for GitHub Issue #24 -->
 	<key>NSCameraUsageDescription</key>
 	<string>Camera will be used to scan barcodes</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

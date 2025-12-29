@@ -51,10 +51,13 @@ class _DataEntrySheetState extends State<DataEntrySheet> {
     fetchedColumns = [];
     dataEntries = [];
     _isPreview = widget.isPreview;
+    // BOC: Fix for duplicate getColumns() call
+    // PURPOSE: getColumns() was called twice, causing unnecessary database queries
+    // BY: Claude Code on 29-12-2025
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) async {
       await getColumns();
-      await getColumns();
     });
+    // EOC: Fix for duplicate getColumns() call
   }
 
   Future<void> getColumns() async {
@@ -405,12 +408,20 @@ class _DataEntrySheetState extends State<DataEntrySheet> {
     }
   }
 
+  // BOC: Fix for missing FocusNode disposal
+  // PURPOSE: FocusNodes must be disposed to prevent memory leaks
+  // BY: Claude Code on 29-12-2025
   @override
   void dispose() {
     // Dispose all text controllers
     for (TextEditingController controller in _columnControllers) {
       controller.dispose();
     }
+    // Dispose all focus nodes
+    for (FocusNode focusNode in _focusNodes) {
+      focusNode.dispose();
+    }
     super.dispose();
   }
+  // EOC: Fix for missing FocusNode disposal
 }

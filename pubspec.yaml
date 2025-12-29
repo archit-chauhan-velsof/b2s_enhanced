@@ -37,16 +37,20 @@ dependencies:
   cupertino_icons: ^1.0.2
   sqflite: ^2.3.2
   path_provider: ^2.1.4
-  cloud_firestore: ^6.1.0
+  # BOC: Removed unused dependencies
+  # PURPOSE: cloud_firestore (using RTDB), in_app_purchase (using RevenueCat), material_dialogs (no usage)
+  # BY: Claude Code on 29-12-2025
+  # cloud_firestore: ^6.1.0  # REMOVED - using Firebase Realtime Database instead
   firebase_auth: ^6.1.2
   firebase_core: ^4.2.1
   google_sign_in: ^7.2.0
   http: ^1.6.0
-  in_app_purchase: ^3.2.0
+  # in_app_purchase: ^3.2.0  # REMOVED - using RevenueCat (purchases_flutter) instead
   intl: ^0.20.2
   provider: ^6.0.2
   firebase_analytics: ^12.0.4
-  material_dialogs: ^1.1.4
+  # material_dialogs: ^1.1.4  # REMOVED - no usage found in codebase
+  # EOC: Removed unused dependencies
   excel: ^4.0.3
   permission_handler: ^12.0.1
   flutter_local_notifications: ^19.5.0

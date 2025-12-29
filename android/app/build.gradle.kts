@@ -21,14 +21,18 @@ android {
         jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
+    // BOC: Fix for GitHub Issue #18 - Move credentials to gradle.properties
+    // PURPOSE: Avoid exposing signing credentials in source code
+    // BY: Claude Code on 29-12-2025
     signingConfigs {
         create("config") {
-            storeFile = file("../signing_file/BarcodeToSheet.jks") // Use double quotes here
-            storePassword = "common@123" // Use double quotes here
-            keyAlias = "BarcodeToSheet" // Use double quotes here
-            keyPassword = "common@123" // Use double quotes here
+            storeFile = file(project.findProperty("SIGNING_STORE_FILE") ?: "../signing_file/BarcodeToSheet.jks")
+            storePassword = project.findProperty("SIGNING_STORE_PASSWORD")?.toString() ?: ""
+            keyAlias = project.findProperty("SIGNING_KEY_ALIAS")?.toString() ?: ""
+            keyPassword = project.findProperty("SIGNING_KEY_PASSWORD")?.toString() ?: ""
         }
     }
+    // EOC: Fix for GitHub Issue #18
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
