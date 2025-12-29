@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:barcodetosheet/common/common_methods.dart';
 import 'package:barcodetosheet/helper/local_shared_preferences.dart';
 import 'package:firebase_database/firebase_database.dart';
+// BOC: Fix for GitHub Issue #31 - Debug mode check for logging
+import 'package:flutter/foundation.dart';
+// EOC: Fix for GitHub Issue #31
 import 'package:http/http.dart' as http;
 import 'package:sentry_flutter/sentry_flutter.dart';
 
@@ -39,15 +42,18 @@ class SubscriptionService {
         },
       );
 
-      print('Response: ${response.body}');
-      print('params: $params');
-      print('url: $url');
+      // BOC: Fix for GitHub Issue #31 - Only log in debug mode
+      // BY: Claude Code on 29-12-2025
+      if (kDebugMode) {
+        print('SubscriptionService: Response status ${response.statusCode}');
+        // Note: Not logging params or body as they contain sensitive tokens
+      }
+      // EOC: Fix for GitHub Issue #31
 
       if (response.statusCode == 200) {
         final responseJson = jsonDecode(response.body);
         parseResponse(response.body);
         final status = responseJson['response']['subscription_status'];
-        print('status: $status');
         if(status != null && status == 'false') {
           final db = FirebaseDatabase.instance.ref().child('enterprises').child(await LocalSharedPreference().getFirebaseEnterpriseId());
           db.update({'has_subscription': false});
@@ -67,7 +73,12 @@ class SubscriptionService {
   }
 
   void parseResponse(String response) {
+    // BOC: Fix for GitHub Issue #31 - Only log in debug mode
     // Implement your response parsing logic here
-    print('Response: $response');
+    if (kDebugMode) {
+      print('SubscriptionService: Parsing response');
+      // Note: Not logging full response as it may contain sensitive data
+    }
+    // EOC: Fix for GitHub Issue #31
   }
 }
