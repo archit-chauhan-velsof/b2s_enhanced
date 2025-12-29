@@ -5,6 +5,9 @@ import 'package:barcodetosheet/database/database_helper.dart';
 import 'package:barcodetosheet/database/table_enterprises.dart';
 import 'package:barcodetosheet/helper/firebase_session_helper.dart';
 import 'package:barcodetosheet/helper/local_shared_preferences.dart';
+// BOC: Fix for GitHub Issue #21 - bcrypt password migration
+import 'package:barcodetosheet/helper/password_helper.dart';
+// EOC: Fix for GitHub Issue #21
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
@@ -224,16 +227,57 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
       final usersData = userSnapshot.snapshot.value as Map;
-      final user = usersData.values.firstWhere(
-        (user) => user['email_id'] == _emailController.text.trim() && user['password'] == generateMD5Hash(_passwordController.text.trim()),
-        orElse: () => null,
-      );
 
-      if (user == null) {
+      // BOC: Fix for GitHub Issue #21 - Use bcrypt with lazy migration
+      // BY: Claude Code on 29-12-2025
+      // Find user by email first, then verify password separately
+      Map<dynamic, dynamic>? foundUser;
+      String? foundUserKey;
+
+      for (var entry in usersData.entries) {
+        if (entry.value['email_id'] == _emailController.text.trim()) {
+          foundUser = entry.value;
+          foundUserKey = entry.key;
+          break;
+        }
+      }
+
+      if (foundUser == null) {
         Navigator.pop(context);
         showSnackBar(context, 'Invalid email or password');
         return;
       }
+
+      // Verify password using PasswordHelper (supports both MD5 and bcrypt)
+      final storedHash = foundUser['password'] ?? '';
+      final verificationResult = PasswordHelper.verifyPassword(
+        _passwordController.text.trim(),
+        storedHash,
+      );
+
+      if (!verificationResult.isValid) {
+        Navigator.pop(context);
+        showSnackBar(context, 'Invalid email or password');
+        return;
+      }
+
+      // Lazy migration: If password was MD5, upgrade to bcrypt in Firebase
+      if (verificationResult.needsMigration && verificationResult.newHash != null) {
+        try {
+          await users.child(foundUserKey!).update({
+            'password': verificationResult.newHash,
+            'modified_date': getCurrentDateTime(),
+          });
+          log('Password migrated to bcrypt for user: ${_emailController.text.trim()}');
+        } catch (e) {
+          // Don't fail login if migration fails, just log it
+          log('Password migration failed: $e');
+          Sentry.captureMessage('Password migration failed for user', level: SentryLevel.warning);
+        }
+      }
+
+      final user = foundUser;
+      // EOC: Fix for GitHub Issue #21
       LocalSharedPreference().setFirebaseEnterpriseId(enterpriseId);
       LocalSharedPreference().setIsLoggedIn(true);
       LocalSharedPreference().setEmailId(_emailController.text.trim());

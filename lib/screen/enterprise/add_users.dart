@@ -1,5 +1,8 @@
 import 'dart:io' show Platform;
 import 'package:barcodetosheet/helper/local_shared_preferences.dart';
+// BOC: Fix for GitHub Issue #21 - bcrypt password hashing
+import 'package:barcodetosheet/helper/password_helper.dart';
+// EOC: Fix for GitHub Issue #21
 import 'package:barcodetosheet/provider/enterprise_sheets_list_provider.dart';
 import 'package:barcodetosheet/screen/common/widgets.dart';
 import 'package:firebase_database/firebase_database.dart';
@@ -163,7 +166,19 @@ class _AddUsersState extends State<AddUsers> {
   }
 
   Future<void> _updateExistingUser(User user, DatabaseReference dbRefUsers, String encodedEmail, String currentDateTime) async {
-    String hashedPassword = user.password.length == 32 ? user.password : generateMD5Hash(user.password);
+    // BOC: Fix for GitHub Issue #21 - Use bcrypt for password updates
+    // BY: Claude Code on 29-12-2025
+    // If password is already a hash (bcrypt 60 chars or MD5 32 chars), don't re-hash
+    // Otherwise, hash the new password with bcrypt
+    String hashedPassword;
+    if (user.password.length == 60 && PasswordHelper.isBcryptHash(user.password)) {
+      hashedPassword = user.password; // Already bcrypt hash
+    } else if (user.password.length == 32) {
+      hashedPassword = user.password; // Already MD5 hash (will be migrated on next login)
+    } else {
+      hashedPassword = PasswordHelper.hashPassword(user.password); // New password - use bcrypt
+    }
+    // EOC: Fix for GitHub Issue #21
     final updates = {
       'user_name': user.userName,
       'modified_date': currentDateTime,
@@ -176,7 +191,10 @@ class _AddUsersState extends State<AddUsers> {
   }
 
   Future<void> _addNewUser(User user, DatabaseReference dbRefUsers, DatabaseReference dbRefMapUserEnterprise, String encodedEmail, String currentDateTime) async {
-    String hashedPassword = generateMD5Hash(user.password);
+    // BOC: Fix for GitHub Issue #21 - Use bcrypt instead of MD5
+    // BY: Claude Code on 29-12-2025
+    String hashedPassword = PasswordHelper.hashPassword(user.password);
+    // EOC: Fix for GitHub Issue #21
 
     final userMap = {
       'created_date': currentDateTime,

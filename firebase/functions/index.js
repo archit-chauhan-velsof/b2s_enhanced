@@ -16,6 +16,10 @@ const functions = require('firebase-functions');
 const admin = require('firebase-admin');
 const nodemailer = require('nodemailer');
 const crypto = require('crypto');
+// BOC: Fix for GitHub Issue #21 - bcrypt password hashing
+// BY: Claude Code on 29-12-2025
+const bcrypt = require('bcryptjs');
+// EOC: Fix for GitHub Issue #21
 const cors = require('cors')({origin: true});
 
 admin.initializeApp();
@@ -45,10 +49,26 @@ const getAppName = () => {
   return config.app?.name || process.env.APP_NAME || 'Barcode to Sheet';
 };
 
-// Generate MD5 hash (matching Flutter's implementation)
+// BOC: Fix for GitHub Issue #21 - bcrypt password hashing
+// BY: Claude Code on 29-12-2025
+
+// Generate bcrypt hash (secure password hashing)
+const BCRYPT_ROUNDS = 10;
+const generateBcryptHash = (input) => {
+  return bcrypt.hashSync(input, BCRYPT_ROUNDS);
+};
+
+// Generate MD5 hash (DEPRECATED - only for legacy password verification during migration)
 const generateMD5Hash = (input) => {
   return crypto.createHash('md5').update(input).digest('hex');
 };
+
+// Check if hash is bcrypt format
+const isBcryptHash = (hash) => {
+  return hash && hash.length === 60 &&
+    (hash.startsWith('$2a$') || hash.startsWith('$2b$') || hash.startsWith('$2y$'));
+};
+// EOC: Fix for GitHub Issue #21
 
 // Generate secure reset token
 const generateResetToken = () => {
@@ -293,8 +313,11 @@ exports.resetPassword = functions.https.onRequest((req, res) => {
         return res.status(400).json({success: false, message: 'Token has expired'});
       }
 
-      // Hash new password (MD5 to match existing system)
-      const hashedPassword = generateMD5Hash(newPassword);
+      // BOC: Fix for GitHub Issue #21 - Use bcrypt for new passwords
+      // BY: Claude Code on 29-12-2025
+      // Hash new password with bcrypt (secure hashing)
+      const hashedPassword = generateBcryptHash(newPassword);
+      // EOC: Fix for GitHub Issue #21
 
       // Update user's password
       const enterpriseId = tokenData.enterprise_id;
