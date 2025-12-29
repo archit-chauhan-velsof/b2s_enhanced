@@ -124,7 +124,16 @@ List<String> kInventoryColumnTypes = [
   "Latitude",
   "Calculated"
 ];
-// EOC
+
+// BOC: Named constants for column type indices - Fix for GitHub Issue #16
+// PURPOSE: Replace magic numbers with named constants for maintainability
+// BY: Claude Code on 29-12-2025
+const int kDropdownColumnTypeIndex = 4;
+const int kRadioButtonsColumnTypeIndex = 5;
+const int kCalculatedColumnTypeIndex = 16;
+// Helper to check if a column type is "Calculated"
+bool isCalculatedColumnType(String columnType) => columnType == kInventoryColumnTypes[kCalculatedColumnTypeIndex];
+// EOC: Named constants
 
 // Dropdown values for the types of the calculation rule types, By Archit on 18-12-2025
 List<String> kCalculationRuleType = [

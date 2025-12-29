@@ -240,32 +240,38 @@ class _InventoryDataEntrySheetState extends State<InventoryDataEntrySheet> {
       int? foundRowIndex;
       String? foundFormId;
 
+      // BOC: Fix for GitHub Issue #9 - Check BOTH bounds BEFORE comparing barcode
+      // This ensures we don't throw errors when a valid row exists later in the data
       for (int i = 0; i < allData.length; i++) {
-        // BOC: Bounds checking for array access - Code Review Fix on 27-12-2025
+        // Check both bounds first before any comparison
         if (allData[i].length > calculatedFieldDepColumnIndex! &&
-            allData[i][calculatedFieldDepColumnIndex!] == barcodeValue) {
-          // Additional bounds check for calculated field index
-          if (allData[i].length > calculatedFieldIndex!) {
+            allData[i].length > calculatedFieldIndex!) {
+          // Now safe to compare barcode value
+          if (allData[i][calculatedFieldDepColumnIndex!] == barcodeValue) {
             foundRowIndex = i;
             foundFormId = formIds[i];
             break;
-          } else {
-            throw StateError('Calculated field index $calculatedFieldIndex out of bounds. Row has ${allData[i].length} columns.');
           }
         }
-        // EOC: Bounds checking
+        // Skip rows with insufficient columns silently - they may have data integrity issues
       }
+      // EOC: Fix for GitHub Issue #9
 
       if (foundRowIndex == null || foundFormId == null) {
-        // Barcode not found
+        // BOC: Fix for GitHub Issue #15 - Improved error message
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Barcode not found. Only existing barcodes can be scanned here.'),
+              content: Text(
+                'Barcode "$barcodeValue" not found. In Scanning Mode, you can only update existing entries. '
+                'To add new items, switch to Normal Mode first.'
+              ),
               backgroundColor: Colors.red,
+              duration: Duration(seconds: 5),
             ),
           );
         }
+        // EOC: Fix for GitHub Issue #15
         // Clearing the entered barcode
         _columnControllers[calculatedFieldDepColumnIndex!].clear();
         return;
@@ -393,12 +399,22 @@ class _InventoryDataEntrySheetState extends State<InventoryDataEntrySheet> {
   }
 
   /// BOC: Increment calculation frequency
-  /// PURPOSE: To track usage for subscription
+  /// PURPOSE: To track usage for subscription enforcement
   /// BY: Archit on 19-12-2025
   /// MODIFIED: Improved SQL query safety and error handling - Code Review Fix on 27-12-2025
+  ///
+  /// NOTE (GitHub Issue #14): This method tracks how many times the calculated field
+  /// feature is used. The frequency counter is incremented but NOT currently enforced.
+  /// Future options:
+  /// 1. Implement trial limit (e.g., 50 free calculations, then require purchase)
+  /// 2. Remove frequency tracking entirely if not needed (reduces DB writes)
+  /// 3. Use for analytics/usage reporting only
+  ///
+  /// Currently leaving as-is for future business decision on monetization strategy.
   Future<void> _incrementCalculationFrequency() async {
     if (calculatedFieldColumnId == null) return;
-    // TODO: Subscription logic will go here
+    // TODO (GitHub Issue #14): Implement subscription/trial limit check here
+    // Example: if (!isSubscribed && currentFrequency >= TRIAL_LIMIT) showPaywall();
     try {
       // First, get the current frequency value to ensure safe increment
       List<Map<String, dynamic>> result = await db.query(

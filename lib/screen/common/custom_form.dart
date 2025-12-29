@@ -399,6 +399,7 @@ class _CustomFormWidgetState extends State<CustomFormWidget> {
     );
   }
   // BOC: Form field for calculated type by Archit on 19-12-2025
+  // Updated: Fix for GitHub Issue #11 - Restrict to integers only (no decimals)
   Widget _buildCalculatedFormField(int index, BuildContext context) {
     // In scanning mode, hide calculated field
     if (widget.isScanningMode) {
@@ -417,9 +418,12 @@ class _CustomFormWidgetState extends State<CustomFormWidget> {
             contentPadding: EdgeInsets.all(12),
           ),
           keyboardType: TextInputType.number,
+          // BOC: Fix for GitHub Issue #11 - Only allow integers, not decimals
+          // This ensures int.parse() in data_entry_sheet.dart won't fail
           inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d{0,15}'))
+            FilteringTextInputFormatter.digitsOnly,
           ],
+          // EOC: Fix for GitHub Issue #11
           style: TextStyle(fontSize: 14),
           validator: (value) {
             return widget.validateFormField(value!, index);
@@ -427,7 +431,7 @@ class _CustomFormWidgetState extends State<CustomFormWidget> {
         ),
         SizedBox(height: 4),
         Text(
-          'Calculated Field. Set initial value.',
+          'Calculated Field. Set initial value (whole numbers only).',
           style: TextStyle(
             fontSize: 12,
             color: Colors.grey[600],

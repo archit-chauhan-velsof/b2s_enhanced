@@ -6,6 +6,10 @@ import 'package:barcodetosheet/database/database_helper.dart';
 import 'package:barcodetosheet/database/dynamic_inventory_tables.dart';
 import 'package:barcodetosheet/database/table_inventory_sheets_columns.dart';
 import 'package:barcodetosheet/helper/local_shared_preferences.dart';
+// BOC: Import for subscription check - Fix for GitHub Issue #7
+import 'package:barcodetosheet/provider/in_app_billing_provider.dart';
+import 'package:provider/provider.dart';
+// EOC: Import for subscription check
 import 'package:flutter/material.dart';
 import 'package:barcodetosheet/database/table_inventory_sheets_column_type.dart';
 import 'package:sqflite/sqflite.dart';
@@ -39,7 +43,9 @@ class _AddOrEditInventorySheetScreenState extends State<AddOrEditInventorySheetS
   List<int> _calculationRules = [];
   // Holds dependent scannable column id/index per column (0/-1 means none)
   List<int> _calculationDeps = [];
-  Map<dynamic,dynamic> calculatedFieldValues = {};
+  // BOC: Removed calculatedFieldValues map - Fix for GitHub Issue #13
+  // The map was populated but never used anywhere in the codebase
+  // EOC: Removed dead code
   DatabaseHelper databaseHelper = DatabaseHelper();
   final _formKey = GlobalKey<FormState>();
 
@@ -367,7 +373,8 @@ class _AddOrEditInventorySheetScreenState extends State<AddOrEditInventorySheetS
                             children: [
                               SizedBox(
                                 width: 30,
-                                child: _columnTypes[index] == kInventoryColumnTypes[4] || _columnTypes[index] == kInventoryColumnTypes[5] || _columnTypes[index] == kInventoryColumnTypes[16] // to hide the checkbox on "calculated field" index is 16,By Archit on 18-12-2025
+                                // BOC: Use named constants - Fix for GitHub Issue #16
+                                child: _columnTypes[index] == kInventoryColumnTypes[kDropdownColumnTypeIndex] || _columnTypes[index] == kInventoryColumnTypes[kRadioButtonsColumnTypeIndex] || _columnTypes[index] == kInventoryColumnTypes[kCalculatedColumnTypeIndex]
                                     ? Container()
                                     : Checkbox(
                                         value: _isColumnScan[index],
@@ -380,12 +387,15 @@ class _AddOrEditInventorySheetScreenState extends State<AddOrEditInventorySheetS
                                             _isColumnScan[index] = !_isColumnScan[index];
                                           });
                                         }),
+                                // EOC: Use named constants
                               ),
                               SizedBox(
                                 width: 30,
-                                child: _columnTypes[index] == kInventoryColumnTypes[4] || _columnTypes[index] == kInventoryColumnTypes[5] || _columnTypes[index] == kInventoryColumnTypes[16] // to hide the checkbox on "calculated field" index is 16,By Archit on 18-12-2025
+                                // BOC: Use named constants - Fix for GitHub Issue #16
+                                child: _columnTypes[index] == kInventoryColumnTypes[kDropdownColumnTypeIndex] || _columnTypes[index] == kInventoryColumnTypes[kRadioButtonsColumnTypeIndex] || _columnTypes[index] == kInventoryColumnTypes[kCalculatedColumnTypeIndex]
                                     ? Container()
                                     : Checkbox(
+                                // EOC: Use named constants
                                         value: _isColumnUnique[index],
                                         activeColor: Colors.green,
                                         onChanged: (value) async {
@@ -448,14 +458,30 @@ class _AddOrEditInventorySheetScreenState extends State<AddOrEditInventorySheetS
                                       );
                                     }).toList(),
                                     onChanged: (value) async {
-                                      if (value != null && value.toString() == kInventoryColumnTypes[4] ||
-                                          value.toString() == kInventoryColumnTypes[5]) {
+                                      // BOC: Use named constants instead of magic numbers - Fix for GitHub Issue #16
+                                      if (value != null && value.toString() == kInventoryColumnTypes[kDropdownColumnTypeIndex] ||
+                                          value.toString() == kInventoryColumnTypes[kRadioButtonsColumnTypeIndex]) {
                                         // Show a dialog to enter the value for the radio button or dropdown
                                         await showColumnValuesDialog(context, index);
                                       }
                                       // Calculated column setup
                                       if (value.toString() ==
-                                          kInventoryColumnTypes[16]) {
+                                          kInventoryColumnTypes[kCalculatedColumnTypeIndex]) {
+                                        // BOC: Subscription enforcement - Fix for GitHub Issue #7
+                                        // Check if user has purchased calculated field feature
+                                        final billingProvider = Provider.of<InAppBillingProvider>(context, listen: false);
+                                        if (!billingProvider.isCalculatedFieldAllowed) {
+                                          final shouldPurchase = await showConfirmationDialog(
+                                            context,
+                                            'Calculated Field is a premium feature. Would you like to purchase it?',
+                                          );
+                                          if (shouldPurchase == true) {
+                                            Navigator.pushNamed(context, 'store');
+                                          }
+                                          return; // Don't allow selecting calculated field without purchase
+                                        }
+                                        // EOC: Subscription enforcement
+
                                         // allow only one calculated column
                                         bool hasOtherCalculated = _columnTypes
                                             .asMap()
@@ -463,7 +489,7 @@ class _AddOrEditInventorySheetScreenState extends State<AddOrEditInventorySheetS
                                             .any((entry) =>
                                         entry.key != index &&
                                             entry.value ==
-                                                kInventoryColumnTypes[16]);
+                                                kInventoryColumnTypes[kCalculatedColumnTypeIndex]);
                                         if (hasOtherCalculated) {
                                           ScaffoldMessenger.of(context)
                                               .showSnackBar(SnackBar(
@@ -475,6 +501,7 @@ class _AddOrEditInventorySheetScreenState extends State<AddOrEditInventorySheetS
                                         await showCalculatedValuesDialog(
                                             context, index);
                                       }
+                                      // EOC: Use named constants
                                       setState(() {
                                         _columnTypes[index] = value.toString();
                                       });
@@ -622,6 +649,28 @@ class _AddOrEditInventorySheetScreenState extends State<AddOrEditInventorySheetS
   /// TASK ID: 148845
   void _onRemove(TextEditingController controller) async {
     int index = _columnControllers.indexOf(controller);
+
+    // BOC: Check if this column is a dependency for a calculated field - Fix for GitHub Issue #10
+    // Prevent deletion of columns that calculated fields depend on
+    if (index < fetchedColumns.length) {
+      String columnIdToDelete = fetchedColumns[index].id;
+
+      // Check if any calculated field depends on this column
+      for (int i = 0; i < fetchedColumns.length; i++) {
+        if (i != index && fetchedColumns[i].calculationDepColumn.toString() == columnIdToDelete) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Cannot delete: "${fetchedColumns[i].columnName}" (Calculated field) depends on this column.'),
+              backgroundColor: Colors.red,
+              duration: Duration(seconds: 4),
+            ),
+          );
+          return; // Don't allow deletion
+        }
+      }
+    }
+    // EOC: Check calculated field dependency
+
     if (widget.sheetId != -1) {
       if (index > fetchedColumns.length) {
         setState(() {
@@ -669,6 +718,7 @@ class _AddOrEditInventorySheetScreenState extends State<AddOrEditInventorySheetS
 
   /// BOC: Helper to convert stored index to actual column ID for calculated field dependency
   /// Code Review Fix on 28-12-2025
+  /// Updated: Fix for GitHub Issue #12 - Added safe parsing with error handling
   int _getCalculationDepColumnId(int columnIndex) {
     // If no calculation dependency stored or column index out of range, keep existing value
     if (_calculationDeps.length <= columnIndex || _calculationDeps[columnIndex] == 0) {
@@ -682,10 +732,18 @@ class _AddOrEditInventorySheetScreenState extends State<AddOrEditInventorySheetS
 
     // Convert the stored index to actual column ID from existing columns
     if (storedIndex >= 0 && storedIndex < fetchedColumns.length) {
-      return int.parse(fetchedColumns[storedIndex].id);
+      // BOC: Safe parsing - Fix for GitHub Issue #12
+      int? parsedId = int.tryParse(fetchedColumns[storedIndex].id);
+      if (parsedId == null) {
+        debugPrint('Warning: Invalid column ID "${fetchedColumns[storedIndex].id}" for calculated field dependency');
+        return 0;
+      }
+      return parsedId;
+      // EOC: Safe parsing
     }
 
     // Index out of range - return 0 as fallback
+    debugPrint('Warning: Calculated field dependency index $storedIndex out of range (max: ${fetchedColumns.length - 1})');
     return 0;
   }
   /// EOC: Helper to convert stored index to actual column ID
@@ -757,6 +815,15 @@ class _AddOrEditInventorySheetScreenState extends State<AddOrEditInventorySheetS
       // BOC: Convert stored index to actual column ID for calculated field dependency
       // Code Review Fix on 28-12-2025: For new sheets, _calculationDeps stores an index
       // that needs to be converted to the actual column ID after insertion
+      //
+      // NOTE (GitHub Issue #8): This is a two-step operation (insert then update) which
+      // creates a brief window where the database has invalid data. While not ideal,
+      // this is acceptable because:
+      // 1. SQLite operations on the same connection are sequential (no concurrent writes)
+      // 2. The app doesn't read this data until sheet editing is complete
+      // 3. A proper fix would require refactoring insertColumns to accept resolved dependencies
+      //
+      // Future improvement: Pass the resolved column IDs directly to insertColumns
       for (int i = 0; i < _calculationRules.length; i++) {
         if (_calculationRules[i] != 0 && _calculationDeps.length > i) {
           int depIndex = _calculationDeps[i];
@@ -1371,11 +1438,9 @@ class _AddOrEditInventorySheetScreenState extends State<AddOrEditInventorySheetS
                         // This fixes crash when creating new sheets where fetchedColumns is empty
                         _calculationDeps[index] = currentSelectedScannableField;
                         // EOC: Code Review Fix
-                        calculatedFieldValues[index] = {
-                          'rule': currentSelectedRule,
-                          'ruleValue': currentSelectedRuleValue,
-                          'dependentColumn': currentSelectedScannableField,
-                        };
+                        // BOC: Removed dead code - Fix for GitHub Issue #13
+                        // calculatedFieldValues map was never used anywhere
+                        // EOC: Removed dead code
                       });
                       Navigator.of(context).pop();
                     },
