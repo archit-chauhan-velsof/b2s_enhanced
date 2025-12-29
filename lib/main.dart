@@ -55,13 +55,16 @@ class MyApp extends StatefulWidget {
 class _MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
+    // BOC: Fix for duplicate ThemeNotifier instantiation
+    // PURPOSE: Remove duplicate provider - ThemeNotifier was created twice causing memory waste
+    // BY: Claude Code on 29-12-2025
     return MultiProvider(
       providers: [
         ChangeNotifierProvider<InAppBillingProvider>(
           create: (_) => InAppBillingProvider(),
         ),
         ChangeNotifierProvider<ThemeNotifier>(
-          create: (_) => ThemeNotifier(), // Create a new instance of ThemeNotifier
+          create: (_) => ThemeNotifier(),
         ),
         ChangeNotifierProvider<SheetsListProvider>(
           create: (_) => SheetsListProvider(),
@@ -79,22 +82,21 @@ class _MyAppState extends State<MyApp> {
           create: (_) => ExportProvider(),
         ),
       ],
-      child: ChangeNotifierProvider<ThemeNotifier>(
-        create: (_) => ThemeNotifier(), // Create a new instance of ThemeNotifier
-        child: Consumer<ThemeNotifier>(
-          builder: (context, themeNotifier, _) {
-            return MaterialApp(
-              title: 'Barcode To Sheet',
-              debugShowCheckedModeBanner: false,
-              theme: themeNotifier.getTheme(),
-              darkTheme: ThemeData.dark(), // Default dark theme (can be customized)
-              themeMode: themeNotifier.getThemeMode(),
-              initialRoute: SplashScreen.route,
-              onGenerateRoute: Routes.generateRoute,
-            );
-          },
-        ),
+      // Use Consumer to access ThemeNotifier from the MultiProvider above
+      child: Consumer<ThemeNotifier>(
+        builder: (context, themeNotifier, _) {
+          return MaterialApp(
+            title: 'Barcode To Sheet',
+            debugShowCheckedModeBanner: false,
+            theme: themeNotifier.getTheme(),
+            darkTheme: ThemeData.dark(),
+            themeMode: themeNotifier.getThemeMode(),
+            initialRoute: SplashScreen.route,
+            onGenerateRoute: Routes.generateRoute,
+          );
+        },
       ),
     );
+    // EOC: Fix for duplicate ThemeNotifier
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:barcodetosheet/helper/local_shared_preferences.dart';
@@ -19,6 +20,11 @@ class EnterpriseSheetsListProvider extends ChangeNotifier {
   List<EnterpriseSheets> get enterpriseSheetsList => _enterpriseSheetsList;
   List<User> get users => _users;
 
+  // BOC: Fix for GitHub Issue #19 - Store stream subscriptions for proper disposal
+  // BY: Claude Code on 29-12-2025
+  final List<StreamSubscription> _subscriptions = [];
+  // EOC: Fix for GitHub Issue #19
+
   EnterpriseSheetsListProvider() {
     _initialize();
   }
@@ -39,32 +45,52 @@ class EnterpriseSheetsListProvider extends ChangeNotifier {
     _listenForSheetChanges();
   }
 
+  // BOC: Fix for GitHub Issues #19 & #20
+  // PURPOSE: Store subscriptions for disposal and fix forEach assignment bug
+  // BY: Claude Code on 29-12-2025
   void _listenForSheetChanges(){
-    _sheetsDatabase.onChildChanged.listen((event) {
-      _enterpriseSheetsList.forEach((element) {
-        if(element.id == event.snapshot.key){
+    // Fix #19: Store subscriptions for proper disposal
+    _subscriptions.add(_sheetsDatabase.onChildChanged.listen((event) {
+      // Fix #20: Use indexed loop instead of forEach to properly update list items
+      for (int i = 0; i < _enterpriseSheetsList.length; i++) {
+        if (_enterpriseSheetsList[i].id == event.snapshot.key) {
           final value = event.snapshot.value;
           final json = jsonEncode(value);
           final data = jsonDecode(json);
-          element = EnterpriseSheets.fromMap(data);
+          _enterpriseSheetsList[i] = EnterpriseSheets.fromMap(data);
+          break; // Found and updated, no need to continue
         }
-      });
+      }
       notifyListeners();
-    });
+    }));
 
-    _sheetsDatabase.onChildAdded.listen((event) {
+    _subscriptions.add(_sheetsDatabase.onChildAdded.listen((event) {
       final value = event.snapshot.value;
       final json = jsonEncode(value);
       final data = jsonDecode(json);
       _enterpriseSheetsList.add(EnterpriseSheets.fromMap(data));
       notifyListeners();
-    });
+    }));
 
-    _sheetsDatabase.onChildRemoved.listen((event) {
+    _subscriptions.add(_sheetsDatabase.onChildRemoved.listen((event) {
       _enterpriseSheetsList.removeWhere((element) => element.id == event.snapshot.key);
       notifyListeners();
-    });
+    }));
   }
+  // EOC: Fix for GitHub Issues #19 & #20
+
+  // BOC: Fix for GitHub Issue #19 - Dispose method
+  // PURPOSE: Cancel all Firebase listeners to prevent memory leaks
+  // BY: Claude Code on 29-12-2025
+  @override
+  void dispose() {
+    for (final subscription in _subscriptions) {
+      subscription.cancel();
+    }
+    _subscriptions.clear();
+    super.dispose();
+  }
+  // EOC: Fix for GitHub Issue #19
 
   Future<void> deleteSheet(String sheetId) async {
     try {

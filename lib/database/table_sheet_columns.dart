@@ -93,24 +93,28 @@ class TableSheetColumns {
     return 0;
   }
 
+  // BOC: Fix for GitHub Issue #22 - SQL Injection Prevention
+  // PURPOSE: Use parameterized queries instead of string concatenation
+  // BY: Claude Code on 29-12-2025
   static Future<void> updateColumns(Database db, String sheetID, List<String> updatedColumnNames, List<String> columnIds, String modifiedDate) async {
     await db.transaction((txn) async {
       for (int i = 0; i < updatedColumnNames.length; i++) {
-        String query = "UPDATE $table_name "
-            "SET $column_name = '${updatedColumnNames[i].replaceAll("'", "''")}', $modified_date = '$modifiedDate' "
-            "WHERE $column_id = '${columnIds[i]}' AND $sheet_id = '$sheetID'";
-        await txn.rawUpdate(query);
+        await txn.rawUpdate(
+          'UPDATE $table_name SET $column_name = ?, $modified_date = ? WHERE $column_id = ? AND $sheet_id = ?',
+          [updatedColumnNames[i], modifiedDate, columnIds[i], sheetID],
+        );
       }
     });
   }
 
   static Future<void> updateSingleColumn(
       Database db, String sheetID, String updatedColumnName, String updatedColumnNameColumnId, String modifiedDate) async {
-    String query = "UPDATE $table_name "
-        "SET $column_name = '${updatedColumnName.replaceAll("'", "''")}', $modified_date = '$modifiedDate' "
-        "WHERE $column_id = '$updatedColumnNameColumnId' AND $sheet_id = '$sheetID'";
-    await db.rawUpdate(query);
+    await db.rawUpdate(
+      'UPDATE $table_name SET $column_name = ?, $modified_date = ? WHERE $column_id = ? AND $sheet_id = ?',
+      [updatedColumnName, modifiedDate, updatedColumnNameColumnId, sheetID],
+    );
   }
+  // EOC: Fix for GitHub Issue #22
 }
 
 /// EOC: Table Sheet Columns
