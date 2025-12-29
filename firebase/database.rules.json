@@ -5,6 +5,26 @@
       ".write": false
     },
 
+    "app_config": {
+      ".read": true,
+      ".write": false,
+      "minimum_version": {
+        ".validate": "newData.isString()"
+      },
+      "minimum_version_code": {
+        ".validate": "newData.isNumber()"
+      },
+      "update_message": {
+        ".validate": "newData.isString()"
+      },
+      "play_store_url": {
+        ".validate": "newData.isString()"
+      },
+      "app_store_url": {
+        ".validate": "newData.isString()"
+      }
+    },
+
     "sessions": {
       "$uid": {
         ".read": "auth != null && auth.uid == $uid",
@@ -32,10 +52,10 @@
     },
 
     "enterprises": {
-      ".read": true,
+      ".read": "auth != null",
       ".indexOn": ["unique_enterprise_id"],
       "$enterpriseId": {
-        ".write": "auth == null || root.child('sessions').child(auth.uid).child('enterprise_id').val() == $enterpriseId",
+        ".write": "auth != null && root.child('sessions').child(auth.uid).child('enterprise_id').val() == $enterpriseId",
         ".validate": "newData.hasChildren(['enterprise_name', 'unique_enterprise_id'])",
         "enterprise_name": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
@@ -83,10 +103,10 @@
     },
 
     "users": {
-      ".read": true,
+      ".read": "auth != null",
       "$enterpriseId": {
         "$userId": {
-          ".write": "auth == null || root.child('sessions').child(auth.uid).child('enterprise_id').val() == $enterpriseId",
+          ".write": "auth != null && root.child('sessions').child(auth.uid).child('enterprise_id').val() == $enterpriseId",
           ".validate": "newData.hasChildren(['email_id', 'user_name'])",
           "email_id": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 254"
@@ -123,9 +143,9 @@
     },
 
     "sheets": {
-      ".read": true,
+      ".read": "auth != null",
       "$enterpriseId": {
-        ".write": "auth == null || root.child('sessions').child(auth.uid).child('enterprise_id').val() == $enterpriseId",
+        ".write": "auth != null && root.child('sessions').child(auth.uid).child('enterprise_id').val() == $enterpriseId",
         "$sheetId": {
           ".validate": "newData.hasChildren(['sheet_name'])",
           "sheet_name": {
@@ -151,10 +171,10 @@
     },
 
     "sheet_columns": {
-      ".read": true,
+      ".read": "auth != null",
       "$enterpriseId": {
         "$sheetId": {
-          ".write": "auth == null || root.child('sessions').child(auth.uid).child('enterprise_id').val() == $enterpriseId",
+          ".write": "auth != null && root.child('sessions').child(auth.uid).child('enterprise_id').val() == $enterpriseId",
           "$columnId": {
             ".validate": "newData.hasChildren(['column_name'])",
             "column_name": {
@@ -172,10 +192,10 @@
     },
 
     "sheet_values": {
-      ".read": true,
+      ".read": "auth != null",
       "$enterpriseId": {
         "$sheetId": {
-          ".write": "auth == null || root.child('sessions').child(auth.uid).child('enterprise_id').val() == $enterpriseId",
+          ".write": "auth != null && root.child('sessions').child(auth.uid).child('enterprise_id').val() == $enterpriseId",
           "$rowId": {
             ".validate": true
           }
@@ -184,9 +204,9 @@
     },
 
     "enterprise_users_map": {
-      ".read": true,
+      ".read": "auth != null",
       "$encodedEmail": {
-        ".write": true,
+        ".write": "auth != null",
         "$mappingId": {
           ".validate": true
         }

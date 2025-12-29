@@ -1,5 +1,9 @@
 import 'package:barcodetosheet/common/common_methods.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// BOC: Fix for GitHub Issue #29 - Secure storage for sensitive data
+// BY: Claude Code on 29-12-2025
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+// EOC: Fix for GitHub Issue #29
 
 /// BOC: Local Shared Preferences
 /// PURPOSE: To store and retrieve local shared preferences
@@ -26,6 +30,20 @@ class LocalSharedPreference {
   final String isSubscribed = 'is_subscribed';
   static const String _tokenKey = 'auth_token';
 
+  // BOC: Fix for GitHub Issue #29 - Secure storage instance
+  // PURPOSE: Use encrypted storage for sensitive data (passwords, tokens)
+  // BY: Claude Code on 29-12-2025
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
+    aOptions: AndroidOptions(
+      encryptedSharedPreferences: true,
+    ),
+  );
+  // Secure storage keys
+  static const String _securePasswordKey = 'secure_password';
+  static const String _securePurchaseTokenKey = 'secure_purchase_token';
+  static const String _secureAuthTokenKey = 'secure_auth_token';
+  // EOC: Fix for GitHub Issue #29
+
   static final LocalSharedPreference _instance =
       LocalSharedPreference._internal();
 
@@ -35,20 +53,34 @@ class LocalSharedPreference {
 
   LocalSharedPreference._internal();
 
+  // BOC: Fix for GitHub Issue #29 - Use secure storage for auth token
+  // BY: Claude Code on 29-12-2025
   Future<String?> getToken() async {
+    // Try secure storage first, fall back to SharedPreferences for migration
+    String? secureToken = await _secureStorage.read(key: _secureAuthTokenKey);
+    if (secureToken != null) return secureToken;
+
+    // Migration: read from old location and move to secure storage
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_tokenKey);
+    String? oldToken = prefs.getString(_tokenKey);
+    if (oldToken != null) {
+      await _secureStorage.write(key: _secureAuthTokenKey, value: oldToken);
+      await prefs.remove(_tokenKey); // Remove from insecure storage
+    }
+    return oldToken;
   }
 
   Future<void> setToken(String token) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_tokenKey, token);
+    await _secureStorage.write(key: _secureAuthTokenKey, value: token);
   }
 
   Future<void> clearToken() async {
+    await _secureStorage.delete(key: _secureAuthTokenKey);
+    // Also clear from old location if exists
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenKey);
   }
+  // EOC: Fix for GitHub Issue #29
 
   Future<void> setIsSubscribed(bool value) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -70,15 +102,27 @@ class LocalSharedPreference {
     return prefs.getString(this.purchaseSku) ?? '';
   }
 
+  // BOC: Fix for GitHub Issue #29 - Use secure storage for purchase token
+  // BY: Claude Code on 29-12-2025
   Future<void> setPurchaseToken(String token) async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    prefs.setString(this.purchaseToken, token);
+    await _secureStorage.write(key: _securePurchaseTokenKey, value: token);
   }
 
   Future<String> getPurchaseToken() async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    return prefs.getString(this.purchaseToken) ?? '';
+    // Try secure storage first, fall back to SharedPreferences for migration
+    String? secureToken = await _secureStorage.read(key: _securePurchaseTokenKey);
+    if (secureToken != null) return secureToken;
+
+    // Migration: read from old location
+    final prefs = await SharedPreferences.getInstance();
+    String? oldToken = prefs.getString(purchaseToken);
+    if (oldToken != null && oldToken.isNotEmpty) {
+      await _secureStorage.write(key: _securePurchaseTokenKey, value: oldToken);
+      await prefs.remove(purchaseToken);
+    }
+    return oldToken ?? '';
   }
+  // EOC: Fix for GitHub Issue #29
 
   Future<void> setUserType(String type) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -201,16 +245,28 @@ class LocalSharedPreference {
     return prefs.getInt(this.noOfUsers) ?? 0;
   }
 
-  Future<void> setAdminPassword(String password) async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    password = generateMD5Hash(password);
-    prefs.setString(this.password, password);
+  // BOC: Fix for GitHub Issue #29 - Use secure storage for password hash
+  // BY: Claude Code on 29-12-2025
+  Future<void> setAdminPassword(String passwordValue) async {
+    String hashedPassword = generateMD5Hash(passwordValue);
+    await _secureStorage.write(key: _securePasswordKey, value: hashedPassword);
   }
 
   Future<String> getAdminPassword() async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    return prefs.getString(this.password) ?? '';
+    // Try secure storage first, fall back to SharedPreferences for migration
+    String? securePassword = await _secureStorage.read(key: _securePasswordKey);
+    if (securePassword != null) return securePassword;
+
+    // Migration: read from old location
+    final prefs = await SharedPreferences.getInstance();
+    String? oldPassword = prefs.getString(password);
+    if (oldPassword != null && oldPassword.isNotEmpty) {
+      await _secureStorage.write(key: _securePasswordKey, value: oldPassword);
+      await prefs.remove(password);
+    }
+    return oldPassword ?? '';
   }
+  // EOC: Fix for GitHub Issue #29
 
   Future<void> setShowAds(bool value) async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -232,10 +288,15 @@ class LocalSharedPreference {
     return prefs.getString(this.firebaseEnterpriseId) ?? '';
   }
 
+  // BOC: Fix for GitHub Issue #29 - Clear secure storage as well
+  // BY: Claude Code on 29-12-2025
   Future<void> clearAll() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    prefs.clear();
+    await prefs.clear();
+    // Also clear secure storage
+    await _secureStorage.deleteAll();
   }
+  // EOC: Fix for GitHub Issue #29
 
 }
 /// EOC: Local Shared Preferences

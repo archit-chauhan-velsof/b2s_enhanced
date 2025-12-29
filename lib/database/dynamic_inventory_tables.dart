@@ -299,17 +299,44 @@ class DynamicInventoryTables {
     await db.execute('DROP TABLE Inventory_$sheetId');
   }
 
-  // copyDataFromOldTable to new table
-  static Future<void> copyDataFromOldTable(Database db, String sheetName, List<String> mewTableColumnNames, List<List<String>> allRecordsOfPreviousTable) async {
-    db.transaction((txn) async {
+  // BOC: Fix for GitHub Issue #30 - SQL Injection Prevention
+  // PURPOSE: Use parameterized inserts instead of string concatenation
+  // BY: Claude Code on 29-12-2025
+
+  // copyDataFromOldTable to new table - using parameterized inserts
+  static Future<void> copyDataFromOldTable(Database db, String sheetName, List<String> newTableColumnNames, List<List<String>> allRecordsOfPreviousTable) async {
+    // Validate sheetName contains only safe characters (alphanumeric and underscore)
+    if (!RegExp(r'^[a-zA-Z_][a-zA-Z0-9_]*$').hasMatch(sheetName)) {
+      throw ArgumentError('Invalid sheet name format');
+    }
+
+    await db.transaction((txn) async {
       for (List<String> record in allRecordsOfPreviousTable) {
-        String query = insertQueryForSingleRow(sheetName, record, mewTableColumnNames);
-        await txn.rawInsert(query);
+        // Build column names (skip first which is _id)
+        List<String> columnNames = [];
+        List<dynamic> values = [];
+
+        for (int i = 1; i < record.length && i < newTableColumnNames.length; i++) {
+          columnNames.add(newTableColumnNames[i]);
+          values.add(record[i]);
+        }
+
+        if (columnNames.isEmpty) continue;
+
+        // Build parameterized query
+        String columns = columnNames.join(', ');
+        String placeholders = List.filled(values.length, '?').join(', ');
+
+        await txn.rawInsert(
+          'INSERT INTO $sheetName ($columns) VALUES ($placeholders)',
+          values,
+        );
       }
     });
   }
 
-  // insert query for single row
+  // insert query for single row - DEPRECATED, use copyDataFromOldTable with parameterized queries
+  @Deprecated('Use copyDataFromOldTable with parameterized queries instead')
   static String insertQueryForSingleRow(String sheetName, List<String> record, List<String> newTableColumnNames) {
     String query = 'INSERT INTO $sheetName (';
     String queryValues = "VALUES (";
@@ -321,10 +348,10 @@ class DynamicInventoryTables {
       } else {
         if (k == newTableColumnNames.length) {
           query += newTableColumnNames[i] + ')';
-          queryValues += "'$rowValue')";
+          queryValues += "'${rowValue.replaceAll("'", "''")}')";;
         } else {
           query += newTableColumnNames[i] + ', ';
-          queryValues += "'$rowValue', ";
+          queryValues += "'${rowValue.replaceAll("'", "''")}', ";
         }
       }
       i++;
@@ -332,6 +359,7 @@ class DynamicInventoryTables {
     }
     return query + queryValues;
   }
+  // EOC: Fix for GitHub Issue #30
 
   // insert single offline row
   static Future<void> insertSingleOfflineRow(Database db, String googleSheetId, int sheetId1, int rowId1, String rowData) async {
@@ -343,11 +371,20 @@ class DynamicInventoryTables {
     });
   }
 
-  // getRecordsOfSheetOfColumn
+  // BOC: Fix for GitHub Issue #30 - SQL Injection Prevention
+  // PURPOSE: Use parameterized query instead of string interpolation
+  // BY: Claude Code on 29-12-2025
   static Future<String> getRecordsOfSheetOfColumn(Database db, String sheetId, String formId, String columnId) async {
     String valuesOfRow = '';
-    String query = 'SELECT field_$columnId FROM Inventory_$sheetId WHERE _id = $formId';
-    List<Map<String, dynamic>> records = await db.rawQuery(query);
+    // Validate columnId is numeric to prevent SQL injection in column name
+    if (int.tryParse(columnId) == null) {
+      throw ArgumentError('columnId must be numeric');
+    }
+    // Use parameterized query for formId
+    List<Map<String, dynamic>> records = await db.rawQuery(
+      'SELECT field_$columnId FROM Inventory_$sheetId WHERE _id = ?',
+      [formId],
+    );
     if (records.isNotEmpty) {
       if(records.first['field_$columnId'] != null) {
         valuesOfRow = records.first['field_$columnId'].toString();
@@ -358,6 +395,7 @@ class DynamicInventoryTables {
     }
     return valuesOfRow;
   }
+  // EOC: Fix for GitHub Issue #30
 
   //does contain this value
   static Future<bool> doesContainThisValue(Database db, String sheetId, String columnId, String value, String formId, bool isUpdate) async {

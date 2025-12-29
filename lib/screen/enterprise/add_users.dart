@@ -169,7 +169,9 @@ class _AddUsersState extends State<AddUsers> {
       'modified_date': currentDateTime,
     };
     if(user.password.isNotEmpty) updates['password'] = hashedPassword;
-    print(updates);
+    // BOC: Fix for GitHub Issue #31 - Remove sensitive data logging
+    // print(updates); // REMOVED - was logging password hash
+    // EOC: Fix for GitHub Issue #31
     await dbRefUsers.child(encodedEmail).update(updates);
   }
 
@@ -187,7 +189,9 @@ class _AddUsersState extends State<AddUsers> {
       'enterprise_id': await LocalSharedPreference().getFirebaseEnterpriseId(),
       'enterprise_name': await LocalSharedPreference().getEnterpriseName(),
     };
-    print(userMap);
+    // BOC: Fix for GitHub Issue #31 - Remove sensitive data logging
+    // print(userMap); // REMOVED - was logging password hash
+    // EOC: Fix for GitHub Issue #31
 
     await dbRefUsers.child(encodedEmail).set(userMap);
 

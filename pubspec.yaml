@@ -61,6 +61,10 @@ dependencies:
   #flutter_barcode_scanner: ^2.0.0
   mobile_scanner: ^7.1.3
   shared_preferences: ^2.2.3
+  # BOC: Fix for GitHub Issue #29 - Secure storage for sensitive data
+  # BY: Claude Code on 29-12-2025
+  flutter_secure_storage: ^9.2.2
+  # EOC: Fix for GitHub Issue #29
   file_picker: ^10.3.7
   settings_ui: ^2.0.2
   firebase_database: ^12.1.0
