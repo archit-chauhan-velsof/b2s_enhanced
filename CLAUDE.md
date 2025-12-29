@@ -79,6 +79,28 @@ firebase deploy --only functions
 - `lib/screen/pro/` - Pro+ tier screens (inventory sheets, data entry)
 
 ## Security Notes
-- Passwords stored as MD5 hash (legacy system)
-- Sensitive files excluded in `.gitignore`
-- Never commit `google-services.json`, `client_key.json`, or signing files
+
+### Password Security
+- Passwords hashed with bcrypt (cost factor 10)
+- Legacy MD5 passwords auto-migrated to bcrypt on login
+- Sensitive data stored in Flutter Secure Storage (encrypted)
+
+### Sensitive Files (Never Commit)
+Files in `.gitignore` - never add to version control:
+- `google-services.json` - Firebase config
+- `client_key.json` - Service account key (NEVER bundle in APK)
+- `*.keystore`, `*.jks` - Signing keys
+- `android/signing_file/` - Release signing
+
+### CRITICAL: Service Account Keys
+**NEVER bundle service account keys (`client_key.json`) in app assets.**
+- APKs can be extracted, exposing private keys
+- Use Firebase SDK authentication instead
+- If key was ever in assets: **REVOKE IT IMMEDIATELY** in Google Cloud Console
+
+### Pre-Build Checklist
+Before building release APK:
+1. Run `flutter clean` to remove stale artifacts
+2. Verify no `client_key.json` in `assets/` folder
+3. Verify `.gitignore` includes all sensitive files
+4. Check `pubspec.yaml` doesn't reference sensitive files
