@@ -95,7 +95,7 @@ These rules add validation WITHOUT breaking existing apps:
             ".validate": "newData.isString() && newData.val().length <= 254"
           },
           "password": {
-            ".validate": "newData.isString() && newData.val().length == 32"
+            ".validate": "newData.isString() && (newData.val().length == 32 || newData.val().length == 60)"
           },
           "user_name": {
             ".validate": "newData.isString() && newData.val().length <= 100"
